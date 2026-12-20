@@ -989,6 +989,92 @@
         opacity: 1;
       }
 
+      /* ---------- pengingat ---------- */
+      .fgroup {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chip {
+        border: 0;
+        border-radius: 999px;
+        padding: 7px 14px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink);
+        background: rgba(255, 255, 255, 0.55);
+        box-shadow:
+          inset 0 1px 0 #fff,
+          0 1px 4px rgba(38, 58, 150, 0.12);
+        transition:
+          transform 0.15s,
+          background 0.2s;
+      }
+      .chip:active {
+        transform: scale(0.95);
+      }
+      .chip.on {
+        color: #fff;
+        background: linear-gradient(180deg, #6580ff, #2b4bf2);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.5),
+          0 4px 10px rgba(43, 75, 242, 0.35);
+      }
+      .rem-custom {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .rem-custom input {
+        width: 96px;
+      }
+      .rem-custom select {
+        width: auto;
+      }
+      #remStatus {
+        font-weight: 400;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.4;
+      }
+      .rem {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 10px;
+        font-size: 13px;
+        opacity: 0.92;
+      }
+      .rem svg {
+        width: 15px;
+        height: 15px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .card .rem {
+        color: var(--muted);
+        opacity: 1;
+        margin: 2px 0 8px;
+      }
+      .ver {
+        line-height: 1.6;
+      }
+      .ver a {
+        color: var(--cobalt);
+        font-weight: 600;
+      }
+
       /* ---------- responsif ---------- */
       @media (max-width: 979px) {
         .wrap {
@@ -1111,6 +1197,9 @@
             >Pakai seperti aplikasi biasa di layar utama</small
           >
         </button>
+        <button class="row-btn" id="notifBtn">
+          Notifikasi pengingat<small id="notifState"></small>
+        </button>
         <button class="row-btn" id="exp">
           Cadangkan data<small>Simpan semua acara dan foto ke satu file</small>
         </button>
@@ -1125,7 +1214,11 @@
           >
         </button>
         <ul class="chk" id="chk" hidden></ul>
-        <p class="ver">Menanti versi <span id="ver"></span></p>
+        <p class="ver">
+          Menanti <span id="ver"></span><br />
+          Kredit: <b>ACE</b> ·
+          <a href="mailto:arilhidayat202@gmail.com">arilhidayat202@gmail.com</a>
+        </p>
         <div class="row">
           <button type="button" class="btn ghost" id="menuClose">Tutup</button>
         </div>
@@ -1192,6 +1285,32 @@
               <small>Disimpan di browser ini.</small>
             </div>
           </div>
+        </div>
+        <div class="fgroup">
+          Pengingat
+          <div class="chips" id="remChips"></div>
+          <div class="rem-custom">
+            <input
+              class="in"
+              id="remNum"
+              type="number"
+              min="1"
+              max="999"
+              inputmode="numeric"
+              placeholder="Custom"
+              aria-label="Jumlah waktu"
+            />
+            <select class="in" id="remUnit" aria-label="Satuan waktu">
+              <option value="1">menit</option>
+              <option value="60">jam</option>
+              <option value="1440">hari</option>
+            </select>
+            <button type="button" class="btn ghost" id="remAdd">Tambah</button>
+          </div>
+          <small id="remStatus"></small>
+          <button type="button" class="btn ghost" id="icsBtn">
+            Simpan ke kalender HP
+          </button>
         </div>
         <div class="row">
           <button type="button" class="btn ghost" id="fCancel">Batal</button>
@@ -1271,6 +1390,7 @@
       async function reload() {
         events = await dbAll();
         render();
+        checkReminders();
       }
 
       /* ---------- tampilan ---------- */
@@ -1301,6 +1421,7 @@
       </div>
       <div class="bar"><i data-prog data-from="${e.createdAt}" data-to="${t}"></i></div>
       ${e.note ? `<p class="note">${esc(e.note)}</p>` : ""}
+      ${remHTML(e)}
       ${actions(e, e.photo)}
     </div></article>`;
       }
@@ -1313,6 +1434,7 @@
       <h3>${esc(e.title)}</h3>
       <div class="d">${fmtDate(e.date)}</div>
       <div class="mini" data-cd="${t}" data-mode="mini"></div>
+      ${remHTML(e)}
       ${past ? "" : `<div class="bar"><i data-prog data-from="${e.createdAt}" data-to="${t}"></i></div>`}
       ${actions(e, e.photo)}
     </div></article>`;
@@ -1461,6 +1583,10 @@
         photoDraft = e ? e.photo : null;
         setPreview(photoDraft);
         $("#fFile").value = "";
+        remDraft = new Set(e && e.reminders ? e.reminders : []);
+        $("#remNum").value = "";
+        renderChips();
+        updateRemStatus();
         dlg.showModal();
         $("#fName").focus();
       }
@@ -1505,6 +1631,16 @@
           photo: photoDraft,
           createdAt: editing ? editing.createdAt : Date.now(),
         };
+        item.reminders = [...remDraft].sort((a, b) => a - b);
+        item.fired = {};
+        const startAt = new Date(item.date).getTime();
+        const sameDate = editing && editing.date === item.date;
+        for (const m of item.reminders) {
+          const before = sameDate && editing.fired ? editing.fired[m] : 0;
+          // pengingat yang waktunya sudah lewat saat disimpan tidak dibunyikan
+          if (before || startAt - m * 60000 <= Date.now())
+            item.fired[m] = before || Date.now();
+        }
         try {
           await dbPut(item);
           dlg.close();
@@ -1514,6 +1650,258 @@
           toast("Gagal menyimpan. Coba lagi.");
         }
       });
+
+      /* ---------- pengingat ---------- */
+      const PRESET_MIN = [5, 60, 1440];
+      let remDraft = new Set();
+      const hasNotif = () => "Notification" in window;
+      const notifState = () =>
+        hasNotif() ? Notification.permission : "unsupported";
+
+      function remLabel(m) {
+        if (m % 1440 === 0) return `${m / 1440} hari`;
+        if (m % 60 === 0) return `${m / 60} jam`;
+        return `${m} menit`;
+      }
+      function humanLeft(ms) {
+        const m = Math.max(1, Math.round(ms / 60000));
+        const d = Math.floor(m / 1440),
+          h = Math.floor((m % 1440) / 60),
+          mm = m % 60;
+        const p = [];
+        if (d) p.push(`${d} hari`);
+        if (h) p.push(`${h} jam`);
+        if (mm && !d) p.push(`${mm} menit`);
+        return p.join(" ");
+      }
+      function remHTML(e) {
+        if (!e.reminders || !e.reminders.length) return "";
+        const bell =
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9zM10 19a2 2 0 0 0 4 0" /></svg>';
+        return `<p class="rem">${bell}Pengingat ${e.reminders.map(remLabel).join(", ")} sebelum</p>`;
+      }
+
+      function renderChips() {
+        const all = [...new Set([...PRESET_MIN, ...remDraft])].sort(
+          (a, b) => a - b,
+        );
+        $("#remChips").innerHTML = all
+          .map((m) => {
+            const on = remDraft.has(m);
+            const custom = !PRESET_MIN.includes(m);
+            return `<button type="button" class="chip ${on ? "on" : ""}" data-m="${m}" aria-pressed="${on}">${remLabel(m)}${custom ? " ×" : ""}</button>`;
+          })
+          .join("");
+      }
+      function updateRemStatus() {
+        $("#remStatus").textContent = {
+          unsupported:
+            "Browser ini belum mendukung notifikasi. Di iPhone, tambahkan ke Layar Utama dulu, atau simpan ke kalender HP.",
+          denied:
+            "Notifikasi diblokir. Aktifkan lewat pengaturan situs di browser.",
+          default:
+            "Izin notifikasi belum diberikan. Memilih pengingat akan memintanya.",
+          granted:
+            "Notifikasi aktif. Pengingat paling andal saat aplikasi terbuka. Untuk saat aplikasi tertutup, simpan ke kalender HP.",
+        }[notifState()];
+      }
+      function updateNotifRow() {
+        $("#notifState").textContent = {
+          unsupported: "Browser ini belum mendukung notifikasi",
+          denied: "Diblokir. Aktifkan lewat pengaturan situs di browser",
+          default: "Belum aktif. Ketuk untuk mengaktifkan dan mencoba",
+          granted: "Aktif. Ketuk untuk mengirim notifikasi percobaan",
+        }[notifState()];
+      }
+      async function askPermission() {
+        if (hasNotif() && Notification.permission === "default") {
+          try {
+            await Notification.requestPermission();
+          } catch {}
+          if (Notification.permission === "granted") registerBackground();
+        }
+        updateRemStatus();
+        updateNotifRow();
+      }
+
+      $("#remChips").addEventListener("click", (ev) => {
+        const b = ev.target.closest(".chip");
+        if (!b) return;
+        const m = +b.dataset.m;
+        if (remDraft.has(m)) remDraft.delete(m);
+        else {
+          remDraft.add(m);
+          askPermission();
+        }
+        renderChips();
+      });
+      $("#remAdd").onclick = () => {
+        const n = Math.floor(+$("#remNum").value);
+        const m = n * +$("#remUnit").value;
+        if (!(n >= 1) || m > 525600)
+          return toast("Isi angka 1 atau lebih, maksimal 365 hari.");
+        remDraft.add(m);
+        $("#remNum").value = "";
+        renderChips();
+        askPermission();
+      };
+      $("#remNum").addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          $("#remAdd").click();
+        }
+      });
+
+      async function pushNotice(title, options) {
+        const base = {
+          icon: "icons/icon-192.png",
+          badge: "icons/icon-monochrome-512.png",
+          lang: "id",
+        };
+        const reg =
+          "serviceWorker" in navigator
+            ? await navigator.serviceWorker.getRegistration()
+            : null;
+        if (reg) await reg.showNotification(title, { ...base, ...options });
+        else new Notification(title, { ...base, ...options });
+      }
+      const showReminder = (e) =>
+        pushNotice(e.title, {
+          body: `${humanLeft(new Date(e.date).getTime() - Date.now())} lagi · ${fmtDate(e.date)}`,
+          tag: `menanti-${e.id}`,
+          data: { id: e.id },
+        });
+
+      // Memeriksa pengingat yang sudah waktunya. Berjalan saat aplikasi terbuka, dan sekali lagi saat dibuka kembali.
+      let checking = false;
+      async function checkReminders() {
+        if (checking || notifState() !== "granted") return;
+        checking = true;
+        try {
+          const now = Date.now();
+          for (const e of events) {
+            const t = new Date(e.date).getTime();
+            if (!(t > now) || !e.reminders || !e.reminders.length) continue;
+            const fired = { ...(e.fired || {}) };
+            const due = e.reminders.filter(
+              (m) => t - m * 60000 <= now && !fired[m],
+            );
+            if (!due.length) continue;
+            due.forEach((m) => (fired[m] = now)); // yang menumpuk cukup satu notifikasi
+            e.fired = fired;
+            await dbPut(e);
+            await showReminder(e);
+          }
+        } catch (err) {
+          console.error("Pengingat gagal", err);
+        } finally {
+          checking = false;
+        }
+      }
+      setInterval(checkReminders, 20000);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) checkReminders();
+      });
+
+      // Cadangan: minta browser mengecek pengingat di latar belakang (hanya Chrome Android, waktunya tidak pasti).
+      async function registerBackground() {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          if (!("periodicSync" in reg)) return;
+          const st = await navigator.permissions.query({
+            name: "periodic-background-sync",
+          });
+          if (st.state === "granted")
+            await reg.periodicSync.register("menanti-reminders", {
+              minInterval: 15 * 60 * 1000,
+            });
+        } catch {}
+      }
+      if (notifState() === "granted") registerBackground();
+
+      $("#notifBtn").onclick = async () => {
+        if (notifState() === "unsupported")
+          return toast("Browser ini belum mendukung notifikasi.", 5000);
+        await askPermission();
+        if (notifState() === "granted") {
+          menu.close();
+          await pushNotice("Menanti", {
+            body: "Notifikasi aktif. Pengingat acaramu akan muncul seperti ini.",
+            tag: "menanti-test",
+          });
+        } else if (notifState() === "denied")
+          toast(
+            "Notifikasi diblokir. Aktifkan lewat pengaturan situs di browser.",
+            6000,
+          );
+      };
+
+      // Pengingat yang andal saat aplikasi tertutup: simpan ke kalender HP lewat file .ics
+      const icsText = (t) =>
+        String(t)
+          .replace(/\\/g, "\\\\")
+          .replace(/;/g, "\\;")
+          .replace(/,/g, "\\,")
+          .replace(/\r?\n/g, "\\n");
+      const icsDate = (d) =>
+        d
+          .toISOString()
+          .replace(/[-:]/g, "")
+          .replace(/\.\d{3}/, "");
+      const icsTrigger = (m) =>
+        m % 1440 === 0
+          ? `-P${m / 1440}D`
+          : m % 60 === 0
+            ? `-PT${m / 60}H`
+            : `-PT${m}M`;
+      $("#icsBtn").onclick = () => {
+        const title = $("#fName").value.trim();
+        const val = $("#fDate").value;
+        if (!title || !val) return toast("Isi nama dan tanggal acara dulu.");
+        const start = new Date(val);
+        const note = $("#fNote").value.trim();
+        const alarms = [...remDraft]
+          .sort((a, b) => a - b)
+          .flatMap((m) => [
+            "BEGIN:VALARM",
+            "ACTION:DISPLAY",
+            `DESCRIPTION:${icsText(title)}`,
+            `TRIGGER:${icsTrigger(m)}`,
+            "END:VALARM",
+          ]);
+        const lines = [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//Menanti//ID",
+          "CALSCALE:GREGORIAN",
+          "BEGIN:VEVENT",
+          `UID:${editing ? editing.id : Date.now()}@menanti`,
+          `DTSTAMP:${icsDate(new Date())}`,
+          `DTSTART:${icsDate(start)}`,
+          `DTEND:${icsDate(new Date(start.getTime() + 36e5))}`,
+          `SUMMARY:${icsText(title)}`,
+          `DESCRIPTION:${icsText((note ? note + "\n" : "") + "Dibuat dengan Menanti: " + APP_URL)}`,
+          ...alarms,
+          "END:VEVENT",
+          "END:VCALENDAR",
+        ];
+        const name =
+          title
+            .replace(/[^\w\- ]+/g, "")
+            .trim()
+            .replace(/\s+/g, "-")
+            .toLowerCase() || "acara";
+        download(
+          new Blob([lines.join("\r\n") + "\r\n"], {
+            type: "text/calendar;charset=utf-8",
+          }),
+          `${name}-menanti.ics`,
+        );
+        toast(
+          "File kalender diunduh. Buka file itu untuk menambahkannya ke kalender HP.",
+          5000,
+        );
+      };
 
       /* ---------- aksi ---------- */
       document.addEventListener("click", async (ev) => {
@@ -1886,11 +2274,14 @@
       });
 
       /* ---------- navigasi & menu ---------- */
-      const APP_VERSION = "5";
+      const APP_VERSION = "V5.0.0";
       $("#ver").textContent = APP_VERSION;
       const menu = $("#menu");
       document.addEventListener("click", (ev) => {
-        if (ev.target.closest('[data-act="menu"]')) menu.showModal();
+        if (ev.target.closest('[data-act="menu"]')) {
+          updateNotifRow();
+          menu.showModal();
+        }
       });
       $("#menuClose").onclick = () => menu.close();
       $("#exp").addEventListener("click", () => menu.close());
