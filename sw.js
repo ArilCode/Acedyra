@@ -1,5 +1,5 @@
 // Naikkan angka versi setiap kali file aplikasi diubah.
-const VERSION = "menanti-v3";
+const VERSION = "menanti-v4";
 
 const SHELL = [
   "./",
@@ -7,19 +7,24 @@ const SHELL = [
   "./manifest.webmanifest",
   "./favicon.ico",
   "./icons/icon.svg",
+  "./icons/icon-96.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./icons/icon-maskable-192.png",
   "./icons/icon-maskable-512.png",
+  "./icons/favicon-16.png",
+  "./icons/favicon-32.png",
   "./icons/apple-touch-icon.png",
   "./fonts/bricolage-grotesque-latin-wght-normal.woff2",
   "./fonts/figtree-latin-wght-normal.woff2",
 ];
 
+// Satu file yang gagal diunduh tidak boleh membatalkan pemasangan service worker.
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(VERSION)
-      .then((cache) => cache.addAll(SHELL))
+      .then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url))))
       .then(() => self.skipWaiting()),
   );
 });

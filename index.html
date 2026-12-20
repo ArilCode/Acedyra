@@ -2,17 +2,104 @@
 <html lang="id">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <title>Menanti — Hitung Mundur Acara</title>
     <meta
       name="description"
       content="Hitung mundur acara dan kenangan, lengkap dengan foto. Gratis, data tersimpan di perangkatmu, dan bisa dipakai tanpa internet."
     />
     <meta name="theme-color" content="#2B4BF2" />
-    <link rel="manifest" href="manifest.webmanifest" />
+    <link
+      rel="manifest"
+      href="manifest.webmanifest"
+      crossorigin="use-credentials"
+    />
     <link rel="icon" href="favicon.ico" sizes="48x48" />
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href="icons/favicon-32.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="16x16"
+      href="icons/favicon-16.png"
+    />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link
+      rel="apple-touch-icon"
+      sizes="120x120"
+      href="icons/apple-touch-icon-120.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="152x152"
+      href="icons/apple-touch-icon-152.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="167x167"
+      href="icons/apple-touch-icon-167.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="icons/apple-touch-icon-180.png"
+    />
+    <link rel="mask-icon" href="icons/safari-pinned-tab.svg" color="#2B4BF2" />
+    <meta name="msapplication-config" content="browserconfig.xml" />
+    <meta name="msapplication-TileColor" content="#2B4BF2" />
+    <link
+      rel="apple-touch-startup-image"
+      href="splash/splash-1290x2796.png"
+      media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="splash/splash-1179x2556.png"
+      media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="splash/splash-1284x2778.png"
+      media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="splash/splash-1170x2532.png"
+      media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="splash/splash-1125x2436.png"
+      media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="splash/splash-1242x2688.png"
+      media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="splash/splash-828x1792.png"
+      media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="splash/splash-750x1334.png"
+      media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="splash/splash-1242x2208.png"
+      media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+    />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Menanti" />
@@ -596,25 +683,201 @@
       .card .acts button.pri:hover {
         filter: brightness(0.93);
       }
+
+      .appbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 18px 10px;
+        background: rgba(236, 238, 243, 0.88);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-bottom: 1px solid rgba(22, 26, 38, 0.06);
+      }
+      .appbar-in {
+        max-width: 1180px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: inherit;
+        text-decoration: none;
+      }
+      .brand img {
+        border-radius: 10px;
+      }
+      .brand h1 {
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+      .appbar-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .appbar .btn {
+        padding: 7px 16px;
+        white-space: nowrap;
+      }
+      .desk {
+        display: none;
+      }
+      .wrap {
+        padding-top: 14px;
+      }
+      #main,
+      .cal {
+        scroll-margin-top: 80px;
+      }
+      .tabbar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 30;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-top: 1px solid var(--line);
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+      }
+      .tab {
+        background: none;
+        border: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        padding: 6px 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        border-radius: 12px;
+      }
+      .tab svg {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .tab.active {
+        color: var(--cobalt);
+      }
+      .tab.add {
+        color: var(--ink);
+      }
+      .tab.add svg {
+        width: 52px;
+        height: 28px;
+        background: var(--cobalt);
+        stroke: #fff;
+        border-radius: 14px;
+      }
+      @media (max-width: 979px) {
+        .wrap {
+          padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+        }
+        #toast {
+          bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+          max-width: calc(100vw - 32px);
+          text-align: center;
+          border-radius: 18px;
+        }
+      }
+      @media (min-width: 980px) {
+        .desk {
+          display: inline-flex;
+        }
+        .tabbar {
+          display: none;
+        }
+      }
+      .sheet {
+        padding: 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .sheet h2 {
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin-bottom: 2px;
+      }
+      .row-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        width: 100%;
+        text-align: left;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-s);
+        background: #fff;
+        font-weight: 600;
+      }
+      .row-btn small {
+        font-weight: 400;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .chk {
+        list-style: none;
+        margin: 0;
+        padding: 12px 14px;
+        background: #f4f5f9;
+        border-radius: var(--r-s);
+        font-size: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .chk .ok {
+        color: #17794a;
+      }
+      .chk .no {
+        color: #c0392b;
+        font-weight: 600;
+      }
+      .chk .hint {
+        color: var(--ink);
+        margin-top: 4px;
+      }
+      .ver {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 2px 0;
+      }
     </style>
   </head>
   <body>
-    <div class="wrap">
-      <header class="top">
-        <h1>Menanti</h1>
-        <div class="top-actions">
+    <header class="appbar">
+      <div class="appbar-in">
+        <a class="brand" href="./" aria-label="Menanti">
+          <img src="icons/icon-96.png" width="36" height="36" alt="" />
+          <h1>Menanti</h1>
+        </a>
+        <div class="appbar-actions">
           <button class="btn ghost" id="install" hidden>Pasang aplikasi</button>
-          <button class="btn ghost" id="exp">Cadangkan data</button>
-          <label class="btn ghost" style="cursor: pointer"
-            >Pulihkan<input
-              type="file"
-              id="imp"
-              accept="application/json"
-              hidden
-          /></label>
-          <button class="btn primary" id="add">Tambah acara</button>
+          <button class="btn ghost desk" data-act="menu">Menu</button>
+          <button class="btn primary desk" id="add">Tambah acara</button>
         </div>
-      </header>
+      </div>
+    </header>
+    <div class="wrap">
       <div class="layout">
         <section id="main"></section>
         <aside class="side">
@@ -623,6 +886,60 @@
         </aside>
       </div>
     </div>
+
+    <nav class="tabbar" aria-label="Navigasi utama">
+      <button class="tab active" data-tab="main">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2.5 2M9 3h6" /></svg
+        ><span>Acara</span>
+      </button>
+      <button class="tab" data-tab="cal">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+          <path d="M3.5 10h17M8 3v4M16 3v4" /></svg
+        ><span>Kalender</span>
+      </button>
+      <button class="tab add" data-act="new">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 6v12M6 12h12" /></svg
+        ><span>Tambah</span>
+      </button>
+      <button class="tab" data-act="menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" /></svg
+        ><span>Menu</span>
+      </button>
+    </nav>
+
+    <dialog id="menu">
+      <div class="sheet">
+        <h2>Menu</h2>
+        <button class="row-btn" id="installMenu">
+          Pasang aplikasi<small
+            >Pakai seperti aplikasi biasa di layar utama</small
+          >
+        </button>
+        <button class="row-btn" id="exp">
+          Cadangkan data<small>Simpan semua acara dan foto ke satu file</small>
+        </button>
+        <label class="row-btn" style="cursor: pointer"
+          >Pulihkan dari cadangan<small
+            >Pilih file cadangan yang pernah disimpan</small
+          ><input type="file" id="imp" accept="application/json" hidden
+        /></label>
+        <button class="row-btn" id="chkBtn">
+          Cek kesiapan aplikasi<small
+            >Periksa manifest, ikon, font, dan mode offline</small
+          >
+        </button>
+        <ul class="chk" id="chk" hidden></ul>
+        <p class="ver">Menanti versi <span id="ver"></span></p>
+        <div class="row">
+          <button type="button" class="btn ghost" id="menuClose">Tutup</button>
+        </div>
+      </div>
+    </dialog>
 
     <dialog id="dlg">
       <form id="form" method="dialog">
@@ -752,12 +1069,12 @@
         draftUrl = null;
       view.setDate(1);
 
-      function toast(msg) {
+      function toast(msg, ms = 2400) {
         const t = $("#toast");
         t.textContent = msg;
         t.classList.add("show");
         clearTimeout(toast.t);
-        toast.t = setTimeout(() => t.classList.remove("show"), 2400);
+        toast.t = setTimeout(() => t.classList.remove("show"), ms);
       }
 
       async function reload() {
@@ -1104,8 +1421,25 @@
       }
 
       // Kartu ukuran story (1080x1920). Area aman: jauh dari tepi atas dan bawah.
+      async function loadBitmap(blob) {
+        try {
+          return await createImageBitmap(blob);
+        } catch {
+          const url = URL.createObjectURL(blob);
+          try {
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            return img;
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        }
+      }
+
       async function renderCard(e) {
-        await Promise.all([
+        // Font gagal dimuat tidak boleh menggagalkan kartu.
+        await Promise.allSettled([
           document.fonts.load('800 96px "Bricolage Grotesque"'),
           document.fonts.load('600 40px "Figtree"'),
         ]);
@@ -1123,18 +1457,27 @@
           if ("letterSpacing" in ctx) ctx.letterSpacing = px + "px";
         };
 
-        // latar: foto (menutupi penuh) atau gradasi warna
+        // latar: foto (menutupi penuh); kalau tidak ada atau gagal dibaca, pakai gradasi warna
+        let drewPhoto = false;
         if (e.photo) {
-          const img = await createImageBitmap(e.photo);
-          const k = Math.max(W / img.width, H / img.height);
-          ctx.drawImage(
-            img,
-            (W - img.width * k) / 2,
-            (H - img.height * k) / 2,
-            img.width * k,
-            img.height * k,
-          );
-        } else {
+          try {
+            const img = await loadBitmap(e.photo);
+            const iw = img.naturalWidth || img.width,
+              ih = img.naturalHeight || img.height;
+            const k = Math.max(W / iw, H / ih);
+            ctx.drawImage(
+              img,
+              (W - iw * k) / 2,
+              (H - ih * k) / 2,
+              iw * k,
+              ih * k,
+            );
+            drewPhoto = true;
+          } catch (err) {
+            console.warn("Foto tidak bisa digambar", err);
+          }
+        }
+        if (!drewPhoto) {
           let h = 0;
           for (const ch of e.title) h = (h * 31 + ch.charCodeAt(0)) % 360;
           const g = ctx.createLinearGradient(0, 0, W, H);
@@ -1154,7 +1497,7 @@
 
         // logo + nama
         try {
-          const logo = await createImageBitmap(
+          const logo = await loadBitmap(
             await (await fetch("icons/icon-192.png")).blob(),
           );
           ctx.save();
@@ -1227,7 +1570,9 @@
         ctx.fillStyle = "#2B4BF2";
         ctx.fillText(APP_HOST, px + 56, 1530 + 72);
 
-        return new Promise((r) => c.toBlob(r, "image/png"));
+        const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+        if (blob) return blob;
+        return (await fetch(c.toDataURL("image/png"))).blob();
       }
 
       const cardName = (e) =>
@@ -1237,42 +1582,79 @@
           .replace(/\s+/g, "-")
           .toLowerCase() || "acara") + "-menanti.png";
 
+      function fail(msg, err) {
+        console.error(msg, err);
+        const why = (err && (err.name || err.message)) || "tidak diketahui";
+        toast(`${msg} (${why})`, 6000);
+      }
+
       async function saveCard(e) {
         try {
           toast("Menyiapkan kartu…");
           download(await renderCard(e), cardName(e));
           toast("Kartu tersimpan di unduhan");
-        } catch {
-          toast("Gagal membuat kartu");
+        } catch (err) {
+          fail("Gagal membuat kartu", err);
         }
       }
 
+      // Kartu yang sudah jadi disimpan sebentar, supaya tekan kedua langsung membuka menu bagikan.
+      const cardCache = { sig: "", at: 0, blob: null, file: null };
+      async function prepareCard(e) {
+        const sig = [
+          e.id,
+          e.title,
+          e.date,
+          e.note,
+          e.photo ? e.photo.size : 0,
+        ].join("|");
+        if (cardCache.sig === sig && Date.now() - cardCache.at < 120000)
+          return cardCache;
+        const blob = await renderCard(e);
+        Object.assign(cardCache, {
+          sig,
+          at: Date.now(),
+          blob,
+          file: new File([blob], cardName(e), { type: "image/png" }),
+        });
+        return cardCache;
+      }
+
       async function shareCard(e) {
+        let card;
         try {
           toast("Menyiapkan kartu…");
-          const blob = await renderCard(e);
-          const file = new File([blob], cardName(e), { type: "image/png" });
-          const p = cardParts(e);
-          const text = `${e.title}: ${p.big} ${p.label}.\nHitung mundur acaramu di Menanti: ${APP_URL}`;
-          const options = [
-            { title: e.title, text, url: APP_URL, files: [file] },
-            { title: e.title, text, files: [file] },
-          ];
-          const data =
-            navigator.canShare && options.find((o) => navigator.canShare(o));
-          if (data) {
+          card = await prepareCard(e);
+        } catch (err) {
+          return fail("Gagal membuat kartu", err);
+        }
+        const p = cardParts(e);
+        const text = `${e.title}: ${p.big} ${p.label}.\nHitung mundur acaramu di Menanti: ${APP_URL}`;
+        const options = [
+          { title: e.title, text, url: APP_URL, files: [card.file] },
+          { title: e.title, text, files: [card.file] },
+        ];
+        const data =
+          navigator.canShare && options.find((o) => navigator.canShare(o));
+        if (data) {
+          try {
             await navigator.share(data);
             return;
+          } catch (err) {
+            if (err.name === "AbortError") return;
+            if (err.name === "NotAllowedError") {
+              toast("Kartu sudah siap. Tekan Bagikan sekali lagi.", 5000);
+              return;
+            }
+            console.error("Menu bagikan gagal", err);
           }
-          // Perangkat tanpa menu bagikan (misalnya komputer): simpan kartu dan salin tautan.
-          download(blob, cardName(e));
-          try {
-            await navigator.clipboard.writeText(APP_URL);
-          } catch {}
-          toast("Kartu tersimpan dan tautan disalin. Unggah ke story-mu.");
-        } catch (err) {
-          if (err && err.name !== "AbortError") toast("Gagal membagikan kartu");
         }
+        // Tanpa menu bagikan (misalnya komputer): simpan kartu dan salin tautan.
+        download(card.blob, card.file.name);
+        try {
+          await navigator.clipboard.writeText(APP_URL);
+        } catch {}
+        toast("Kartu tersimpan dan tautan disalin. Unggah ke story-mu.", 4000);
       }
 
       /* ---------- cadangan ---------- */
@@ -1312,24 +1694,75 @@
         ev.target.value = "";
       });
 
+      /* ---------- navigasi & menu ---------- */
+      const APP_VERSION = "4";
+      $("#ver").textContent = APP_VERSION;
+      const menu = $("#menu");
+      document.addEventListener("click", (ev) => {
+        if (ev.target.closest('[data-act="menu"]')) menu.showModal();
+      });
+      $("#menuClose").onclick = () => menu.close();
+      $("#exp").addEventListener("click", () => menu.close());
+      $("#imp").addEventListener("change", () => menu.close());
+      menu.addEventListener("click", (ev) => {
+        if (ev.target === menu) menu.close();
+      });
+
+      const tabs = [...document.querySelectorAll("[data-tab]")];
+      const setTab = (id) =>
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.tab === id));
+      tabs.forEach((t) =>
+        t.addEventListener("click", () => {
+          setTab(t.dataset.tab);
+          $("#" + t.dataset.tab).scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        }),
+      );
+      if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver(
+          (entries) =>
+            entries.forEach((en) => en.isIntersecting && setTab(en.target.id)),
+          { rootMargin: "-45% 0px -45% 0px" },
+        );
+        io.observe($("#main"));
+        io.observe($("#cal"));
+      }
+
       /* ---------- PWA ---------- */
       let installEvent = null;
+      const isStandalone =
+        matchMedia("(display-mode: standalone)").matches ||
+        navigator.standalone;
+      if (isStandalone) $("#installMenu").hidden = true;
       window.addEventListener("beforeinstallprompt", (ev) => {
         ev.preventDefault();
         installEvent = ev;
         $("#install").hidden = false;
       });
-      $("#install").onclick = async () => {
-        if (!installEvent) return;
+      async function doInstall() {
+        if (!installEvent) {
+          toast(
+            "Buka menu browser (⋮ atau Bagikan), lalu pilih Instal aplikasi atau Tambahkan ke Layar Utama.",
+            7000,
+          );
+          return;
+        }
         installEvent.prompt();
         await installEvent.userChoice;
         installEvent = null;
         $("#install").hidden = true;
+      }
+      $("#install").onclick = doInstall;
+      $("#installMenu").onclick = () => {
+        menu.close();
+        doInstall();
       };
-      window.addEventListener(
-        "appinstalled",
-        () => ($("#install").hidden = true),
-      );
+      window.addEventListener("appinstalled", () => {
+        $("#install").hidden = true;
+        $("#installMenu").hidden = true;
+      });
       window.addEventListener("offline", () =>
         toast("Mode offline. Data tetap tersimpan."),
       );
@@ -1339,9 +1772,58 @@
         (location.protocol === "https:" || location.hostname === "localhost")
       ) {
         window.addEventListener("load", () =>
-          navigator.serviceWorker.register("sw.js").catch(() => {}),
+          navigator.serviceWorker
+            .register("sw.js")
+            .catch((err) => console.error("Service worker gagal", err)),
         );
       }
+
+      $("#chkBtn").onclick = async () => {
+        const list = $("#chk");
+        list.hidden = false;
+        list.innerHTML = "<li>Memeriksa…</li>";
+        const found = async (u) => {
+          try {
+            return (await fetch(u, { cache: "no-store" })).ok;
+          } catch {
+            return false;
+          }
+        };
+        const reg =
+          "serviceWorker" in navigator
+            ? await navigator.serviceWorker.getRegistration().catch(() => null)
+            : null;
+        const rows = [
+          [
+            location.protocol === "https:" || location.hostname === "localhost",
+            "Alamat aman (HTTPS)",
+          ],
+          [await found("manifest.webmanifest"), "Manifest"],
+          [await found("icons/icon-192.png"), "Ikon 192"],
+          [await found("icons/icon-512.png"), "Ikon 512"],
+          [await found("icons/icon-maskable-512.png"), "Ikon maskable"],
+          [
+            await found("fonts/figtree-latin-wght-normal.woff2"),
+            "Font Figtree",
+          ],
+          [
+            await found("fonts/bricolage-grotesque-latin-wght-normal.woff2"),
+            "Font Bricolage",
+          ],
+          [!!(reg && reg.active), "Service worker aktif (siap offline)"],
+        ];
+        list.innerHTML =
+          rows
+            .map(
+              ([ok, label]) =>
+                `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${label}</li>`,
+            )
+            .join("") +
+          (rows.every((r) => r[0])
+            ? '<li class="hint">Semuanya siap.</li>'
+            : '<li class="hint">Yang bertanda ✗ belum terunggah ke Vercel. Deploy ulang dari folder yang lengkap.</li>');
+      };
+
       function handleShortcut() {
         if (new URLSearchParams(location.search).get("aksi") === "tambah") {
           history.replaceState(null, "", location.pathname);
