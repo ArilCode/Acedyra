@@ -1,5 +1,5 @@
 // Naikkan angka versi setiap kali file aplikasi diubah.
-const VERSION = "menanti-v1";
+const VERSION = "menanti-v2";
 
 const SHELL = [
   "./",

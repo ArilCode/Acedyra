@@ -583,6 +583,19 @@
           scroll-behavior: auto !important;
         }
       }
+      .acts button.pri {
+        background: var(--sun);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .card .acts button.pri {
+        background: var(--cobalt);
+        color: #fff;
+      }
+      .acts button.pri:hover,
+      .card .acts button.pri:hover {
+        filter: brightness(0.93);
+      }
     </style>
   </head>
   <body>
@@ -759,9 +772,10 @@
         for (const c of e.title) h = (h * 31 + c.charCodeAt(0)) % 360;
         return `background-image:linear-gradient(135deg,hsl(${h} 62% 42%),hsl(${(h + 50) % 360} 70% 28%))`;
       }
-      const actions = (e, hasPhoto) => `<div class="acts">
+      const actions = (e) => `<div class="acts">
+  <button class="pri" data-act="share" data-id="${e.id}">Bagikan</button>
+  <button data-act="card" data-id="${e.id}">Unduh kartu</button>
   <button data-act="edit" data-id="${e.id}">Ubah</button>
-  ${hasPhoto ? `<button data-act="dl" data-id="${e.id}">Unduh foto</button>` : ""}
   <button data-act="del" data-id="${e.id}">Hapus</button></div>`;
 
       function heroHTML(e) {
@@ -1008,8 +1022,8 @@
             await reload();
             toast("Acara dihapus");
           }
-        } else if (act === "dl" && e && e.photo)
-          download(e.photo, e.title.replace(/[^\w\- ]+/g, "") + ".jpg");
+        } else if (act === "card" && e) await saveCard(e);
+        else if (act === "share" && e) await shareCard(e);
         else if (act === "prev") {
           view.setMonth(view.getMonth() - 1);
           renderCal();
@@ -1032,6 +1046,233 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+
+      /* ---------- kartu (unduh & bagikan) ---------- */
+      const APP_URL = new URL("./", location.href).href;
+      const APP_HOST = APP_URL.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+      function cardParts(e) {
+        const diff = new Date(e.date).getTime() - Date.now();
+        const future = diff > 0;
+        const s = Math.floor(Math.abs(diff) / 1000);
+        const d = Math.floor(s / 86400);
+        const h = Math.floor((s % 86400) / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const tail = future ? "lagi" : "lalu";
+        if (d > 0)
+          return {
+            big: d,
+            label: `hari ${tail}`,
+            sub: `${h} jam ${m} menit`,
+            future,
+          };
+        if (h > 0)
+          return { big: h, label: `jam ${tail}`, sub: `${m} menit`, future };
+        return { big: m, label: `menit ${tail}`, sub: "", future };
+      }
+
+      function wrapLines(ctx, text, maxW, maxLines) {
+        const lines = [];
+        let cur = "";
+        for (const w of text.split(/\s+/)) {
+          const t = cur ? cur + " " + w : w;
+          if (!cur || ctx.measureText(t).width <= maxW) cur = t;
+          else {
+            lines.push(cur);
+            cur = w;
+          }
+        }
+        if (cur) lines.push(cur);
+        if (lines.length > maxLines) {
+          lines.length = maxLines;
+          let l = lines[maxLines - 1];
+          while (l && ctx.measureText(l + "…").width > maxW) l = l.slice(0, -1);
+          lines[maxLines - 1] = l.trimEnd() + "…";
+        }
+        return lines;
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      // Kartu ukuran story (1080x1920). Area aman: jauh dari tepi atas dan bawah.
+      async function renderCard(e) {
+        await Promise.all([
+          document.fonts.load('800 96px "Bricolage Grotesque"'),
+          document.fonts.load('600 40px "Figtree"'),
+        ]);
+        const W = 1080,
+          H = 1920,
+          P = 84,
+          SUN = "#FFC83D";
+        const c = document.createElement("canvas");
+        c.width = W;
+        c.height = H;
+        const ctx = c.getContext("2d");
+        const font = (w, size, fam = "Figtree") =>
+          (ctx.font = `${w} ${size}px "${fam}", sans-serif`);
+        const spacing = (px) => {
+          if ("letterSpacing" in ctx) ctx.letterSpacing = px + "px";
+        };
+
+        // latar: foto (menutupi penuh) atau gradasi warna
+        if (e.photo) {
+          const img = await createImageBitmap(e.photo);
+          const k = Math.max(W / img.width, H / img.height);
+          ctx.drawImage(
+            img,
+            (W - img.width * k) / 2,
+            (H - img.height * k) / 2,
+            img.width * k,
+            img.height * k,
+          );
+        } else {
+          let h = 0;
+          for (const ch of e.title) h = (h * 31 + ch.charCodeAt(0)) % 360;
+          const g = ctx.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, `hsl(${h}, 62%, 42%)`);
+          g.addColorStop(1, `hsl(${(h + 50) % 360}, 70%, 28%)`);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+        }
+        const shade = ctx.createLinearGradient(0, 0, 0, H);
+        shade.addColorStop(0, "rgba(10,14,30,.45)");
+        shade.addColorStop(0.3, "rgba(10,14,30,.05)");
+        shade.addColorStop(0.5, "rgba(10,14,30,.35)");
+        shade.addColorStop(0.75, "rgba(10,14,30,.88)");
+        shade.addColorStop(1, "rgba(10,14,30,.94)");
+        ctx.fillStyle = shade;
+        ctx.fillRect(0, 0, W, H);
+
+        // logo + nama
+        try {
+          const logo = await createImageBitmap(
+            await (await fetch("icons/icon-192.png")).blob(),
+          );
+          ctx.save();
+          roundRect(ctx, P, 250, 88, 88, 22);
+          ctx.clip();
+          ctx.drawImage(logo, P, 250, 88, 88);
+          ctx.restore();
+        } catch {}
+        ctx.fillStyle = "#fff";
+        font(800, 50, "Bricolage Grotesque");
+        spacing(-1);
+        ctx.fillText("Menanti", P + 88 + 22, 250 + 62);
+
+        // judul (maksimal 3 baris)
+        font(800, 100, "Bricolage Grotesque");
+        spacing(-2);
+        const lines = wrapLines(ctx, e.title, W - P * 2, 3);
+        const lineH = 106;
+        lines.forEach((l, i) =>
+          ctx.fillText(l, P, 900 - (lines.length - 1 - i) * lineH),
+        );
+
+        // tanggal
+        font(500, 40);
+        spacing(0);
+        ctx.fillStyle = "rgba(255,255,255,.86)";
+        ctx.fillText(fmtDate(e.date), P, 968);
+
+        // angka hitung mundur
+        const p = cardParts(e);
+        const big = String(p.big);
+        font(800, big.length > 3 ? 240 : 320, "Bricolage Grotesque");
+        spacing(-8);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(big, P, 1290);
+        const bw = ctx.measureText(big).width;
+        font(600, 60);
+        spacing(0);
+        ctx.fillText(p.label, P + bw + 30, 1290);
+        if (p.sub) {
+          font(600, 52);
+          ctx.fillStyle = SUN;
+          ctx.fillText(p.sub, P, 1372);
+        }
+
+        // progres
+        if (p.future) {
+          const t = new Date(e.date).getTime();
+          const f = Math.max(
+            0.03,
+            Math.min(1, (Date.now() - e.createdAt) / (t - e.createdAt)),
+          );
+          ctx.fillStyle = "rgba(255,255,255,.28)";
+          roundRect(ctx, P, 1430, W - P * 2, 20, 10);
+          ctx.fill();
+          ctx.fillStyle = SUN;
+          roundRect(ctx, P, 1430, (W - P * 2) * f, 20, 10);
+          ctx.fill();
+        }
+
+        // tautan
+        font(700, 46);
+        spacing(0);
+        const tw = ctx.measureText(APP_HOST).width;
+        const pw = tw + 112,
+          px = (W - pw) / 2;
+        ctx.fillStyle = "#fff";
+        roundRect(ctx, px, 1530, pw, 112, 56);
+        ctx.fill();
+        ctx.fillStyle = "#2B4BF2";
+        ctx.fillText(APP_HOST, px + 56, 1530 + 72);
+
+        return new Promise((r) => c.toBlob(r, "image/png"));
+      }
+
+      const cardName = (e) =>
+        (e.title
+          .replace(/[^\w\- ]+/g, "")
+          .trim()
+          .replace(/\s+/g, "-")
+          .toLowerCase() || "acara") + "-menanti.png";
+
+      async function saveCard(e) {
+        try {
+          toast("Menyiapkan kartu…");
+          download(await renderCard(e), cardName(e));
+          toast("Kartu tersimpan di unduhan");
+        } catch {
+          toast("Gagal membuat kartu");
+        }
+      }
+
+      async function shareCard(e) {
+        try {
+          toast("Menyiapkan kartu…");
+          const blob = await renderCard(e);
+          const file = new File([blob], cardName(e), { type: "image/png" });
+          const p = cardParts(e);
+          const text = `${e.title}: ${p.big} ${p.label}.\nHitung mundur acaramu di Menanti: ${APP_URL}`;
+          const options = [
+            { title: e.title, text, url: APP_URL, files: [file] },
+            { title: e.title, text, files: [file] },
+          ];
+          const data =
+            navigator.canShare && options.find((o) => navigator.canShare(o));
+          if (data) {
+            await navigator.share(data);
+            return;
+          }
+          // Perangkat tanpa menu bagikan (misalnya komputer): simpan kartu dan salin tautan.
+          download(blob, cardName(e));
+          try {
+            await navigator.clipboard.writeText(APP_URL);
+          } catch {}
+          toast("Kartu tersimpan dan tautan disalin. Unggah ke story-mu.");
+        } catch (err) {
+          if (err && err.name !== "AbortError") toast("Gagal membagikan kartu");
+        }
       }
 
       /* ---------- cadangan ---------- */
