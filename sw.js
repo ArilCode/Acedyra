@@ -1,5 +1,5 @@
 // Naikkan angka versi setiap kali file aplikasi diubah.
-const VERSION = "acedyra-v7";
+const VERSION = "acedyra-v0";
 
 const SHELL = [
   "./",
