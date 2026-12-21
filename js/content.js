@@ -1,0 +1,227 @@
+/* Data statis Acedyra: gaya, batas unggah, palet gradien, info, dan perubahan log. */
+
+const APP_NAME = "Acedyra";
+const APP_FALLBACK_VERSION = "V7.0.0";
+
+/* Gaya tampilan. themeColor = warna bar status browser untuk mode siang / malam. */
+const STYLES = [
+  {
+    id: "glass",
+    name: "Liquid Glass",
+    desc: "Kaca bening berkilau. Bawaan.",
+    swatch: ["#6f98ff", "#ffd27a", "#c48cff"],
+    themeColor: { light: "#e8edff", dark: "#0b1020" },
+  },
+  {
+    id: "neon",
+    name: "Neon",
+    desc: "Garis menyala dengan cahaya cyan, magenta, dan lime.",
+    swatch: ["#00f0ff", "#ff2bd6", "#b6ff3c"],
+    themeColor: { light: "#f3f0ff", dark: "#05060f" },
+  },
+  {
+    id: "cookies",
+    name: "Cookies",
+    desc: "Biskuit hangat dengan serpihan cokelat.",
+    swatch: ["#e2b67a", "#5a3720", "#f2b949"],
+    themeColor: { light: "#f7e9d3", dark: "#2a1810" },
+  },
+  {
+    id: "neumorphism",
+    name: "Neumorphism",
+    desc: "Soft UI abu-kebiruan, timbul dan tenggelam.",
+    swatch: ["#e0e5ec", "#a3b1c6", "#4a6cf7"],
+    themeColor: { light: "#e0e5ec", dark: "#2b2f3a" },
+  },
+  {
+    id: "clay",
+    name: "Claymorphism",
+    desc: "Bentuk 3D gembul warna permen pastel.",
+    swatch: ["#ffb3d9", "#c9b6ff", "#9ee6d0"],
+    themeColor: { light: "#fde7f3", dark: "#241a3d" },
+  },
+  {
+    id: "brutalism",
+    name: "Neo-Brutalism",
+    desc: "Blok terang, garis hitam tebal, bayangan keras.",
+    swatch: ["#ffe14d", "#ff8fc8", "#b6f23c"],
+    themeColor: { light: "#fff4cf", dark: "#141414" },
+  },
+  {
+    id: "cyberpunk",
+    name: "Cyberpunk Glitch",
+    desc: "Hitam-ungu malam, neon kuning, magenta, cyan.",
+    swatch: ["#fcee0a", "#ff2a6d", "#05d9e8"],
+    themeColor: { light: "#efe8ff", dark: "#0a0412" },
+  },
+  {
+    id: "win95",
+    name: "Windows 95",
+    desc: "Wallpaper teal, jendela abu-abu, taskbar Start.",
+    swatch: ["#008080", "#c0c0c0", "#000080"],
+    themeColor: { light: "#008080", dark: "#003c3c" },
+  },
+];
+
+/* Syarat unggah foto, GIF, dan video (acara maupun latar belakang). */
+const LIMITS = {
+  minLong: 640, // sisi terpanjang minimal (px)
+  minShort: 360, // sisi terpendek minimal (px)
+  imageMB: 10,
+  gifMB: 8,
+  gifSec: 10,
+  videoMB: 12,
+  videoSec: 10,
+};
+const LIMITS_TEXT =
+  `Foto minimal ${LIMITS.minLong}×${LIMITS.minShort} px, maksimal ${LIMITS.imageMB} MB (otomatis dikecilkan saat disimpan). ` +
+  `GIF maksimal ${LIMITS.gifMB} MB dan ${LIMITS.gifSec} detik. ` +
+  `Video MP4 atau WebM maksimal ${LIMITS.videoMB} MB dan ${LIMITS.videoSec} detik.`;
+
+/* Palet gradien untuk kartu tanpa foto: [warna 1, warna 2, warna 3]. */
+const GRADIENTS = [
+  ["#FF9A8B", "#FF6A88", "#FFC3A0"],
+  ["#2193B0", "#6DD5ED", "#B2FEFA"],
+  ["#00C9FF", "#92FE9D", "#00B4DB"],
+  ["#A18CD1", "#FBC2EB", "#8EC5FC"],
+  ["#F6D365", "#FDA085", "#FF9966"],
+  ["#667EEA", "#764BA2", "#F093FB"],
+  ["#43E97B", "#38F9D7", "#84FAB0"],
+  ["#F5576C", "#F093FB", "#FFB199"],
+  ["#3A1C71", "#D76D77", "#FFAF7B"],
+  ["#C6EA8D", "#FE90AF", "#FFD3A5"],
+  ["#134E5E", "#71B280", "#A8E6CF"],
+  ["#FF9A9E", "#FAD0C4", "#A1C4FD"],
+  ["#4776E6", "#8E54E9", "#F3A8FF"],
+  ["#FF758C", "#FF7EB3", "#FFC371"],
+];
+
+function gradientCSS(i) {
+  const [a, b, c] = GRADIENTS[i % GRADIENTS.length];
+  return (
+    `radial-gradient(120% 90% at 12% 8%, ${c}cc 0, transparent 58%),` +
+    `radial-gradient(90% 80% at 92% 96%, ${a}d9 0, transparent 62%),` +
+    `linear-gradient(140deg, ${a}, ${b})`
+  );
+}
+
+const INFO = [
+  {
+    title: "Kegunaan",
+    body: [
+      "Acedyra menghitung mundur menuju hari penting: ulang tahun, wisuda, liburan, pernikahan, ujian, peluncuran, atau apa pun yang kamu tunggu-tunggu.",
+      "Setiap acara bisa diberi foto, GIF, atau video, lalu dijadikan kartu cantik berukuran story untuk dibagikan.",
+      "Aplikasi ini dibuat atas permintaan seorang sahabat yang membutuhkan penghitungan mundur kalender.",
+    ],
+  },
+  {
+    title: "Cara menggunakan",
+    steps: [
+      "Ketuk Tambah, isi nama acara, tanggal, dan jam.",
+      "Tambahkan foto, GIF, atau video dari galeri atau dari link. Medianya tersimpan di perangkat, jadi tetap tampil saat offline.",
+      "Pilih pengingat (5 menit, 1 jam, 1 hari, atau custom) lalu simpan.",
+      "Ketuk Bagikan di acara untuk membuat kartu story beserta tautan aplikasi, atau Unduh kartu untuk menyimpannya.",
+      "Buka Menu untuk mengganti gaya, mode siang atau malam, latar belakang, dan tata letak tombol.",
+      "Pasang aplikasi lewat Menu supaya bisa dibuka seperti aplikasi biasa, termasuk tanpa internet.",
+      "Acara yang dihapus masuk Sampah dan bisa dipulihkan sebelum dihapus permanen.",
+    ],
+  },
+  {
+    title: "Aman atau berbahaya?",
+    body: [
+      "Aman untuk dipakai. Tidak ada akun, tidak ada pelacakan, dan acara serta fotomu disimpan di perangkatmu sendiri, bukan di server.",
+    ],
+    steps: [
+      "Kalau data browser dihapus atau aplikasi dilepas, acaramu ikut hilang. Cadangkan lewat Menu, Data.",
+      "Foto dari link diunduh langsung oleh browser. Kalau situs asalnya memblokir, hanya alamat gambar itu yang diteruskan lewat layanan proxy gambar publik (wsrv.nl).",
+      "Jangan menaruh data rahasia di nama atau catatan acara, karena bisa terlihat di layar, notifikasi, dan kartu yang dibagikan.",
+      "Latar atau foto berupa video dan GIF lebih boros baterai dan kuota penyimpanan.",
+      "Notifikasi bersifat opsional. Pengingat yang pasti berbunyi saat aplikasi tertutup adalah lewat kalender HP (.ics).",
+    ],
+  },
+  {
+    title: "Inspirasi penggunaan",
+    steps: [
+      "Hari ulang tahun dan hari jadi, lengkap dengan foto berdua.",
+      "Tanggal wisuda, sidang, atau ujian penting.",
+      "Liburan dan tiket perjalanan, dengan video singkat tujuan.",
+      "Hari pernikahan, lamaran, atau acara keluarga.",
+      "Rilis produk, peluncuran proyek, atau tenggat kerja.",
+      "Menunggu kelahiran, mudik, atau pertemuan dengan orang tersayang.",
+      "Target pribadi seperti lomba lari, tahun baru, atau akhir masa kontrak.",
+    ],
+  },
+];
+
+const CHANGELOG = [
+  {
+    v: "7.0.0",
+    title: "Acedyra",
+    items: [
+      "Nama aplikasi dari Menanti menjadi Acedyra, dengan huruf judul khusus.",
+      "8 gaya tampilan: Liquid Glass, Neon, Cookies, Neumorphism, Claymorphism, Neo-Brutalism, Cyberpunk Glitch, dan Windows 95.",
+      "Mode layar: siang, malam, ikuti perangkat, atau sesuai waktu. Warna bar status ikut menyesuaikan.",
+      "Blur panel dan blur latar yang bisa diatur, serta latar belakang custom dari galeri atau link (foto, GIF, video) yang tersimpan offline.",
+      "Menu layar penuh dengan Info, Perubahan log, dan Sampah.",
+      "Foto acara bisa dari link dan tersimpan offline, plus dukungan GIF dan video. Syarat unggah ditampilkan.",
+      "Acara yang dihapus masuk Sampah, bisa dipulihkan, dan hilang permanen setelah 7 hari (bisa diatur).",
+      "Tata letak tombol: bar bawah, bola mengambang, vertikal kanan atau kiri, dan melingkar, dengan urutan yang bisa diatur.",
+      "Logo di navbar otomatis ke tengah saat tidak ada tombol. Kartu tanpa foto memakai gradien acak yang serasi.",
+      "Kode dipisah menjadi HTML, CSS, dan JavaScript. Nomor versi mengikuti service worker.",
+    ],
+  },
+  {
+    v: "6.0.0",
+    title: "Pengingat",
+    items: [
+      "Pengingat 5 menit, 1 jam, 1 hari, atau custom per acara.",
+      "Notifikasi, tombol uji, dan pengecekan di latar belakang (jika didukung browser).",
+      "Simpan ke kalender HP (.ics) agar pengingat tetap berbunyi saat aplikasi tertutup.",
+      "Menampilkan versi dan kredit pembuat di menu.",
+    ],
+  },
+  {
+    v: "5.0.0",
+    title: "Liquid Glass",
+    items: [
+      "Seluruh tampilan diganti ke gaya liquid glass dengan latar warna lembut.",
+      "Navbar dan bilah bawah berbentuk kaca melayang.",
+    ],
+  },
+  {
+    v: "4.0.0",
+    title: "Navbar, menu, dan kelengkapan PWA",
+    items: [
+      "Navbar atas dan bilah navigasi bawah (Acara, Kalender, Tambah, Menu).",
+      "Menu berisi cadangkan, pulihkan, dan cek kesiapan aplikasi.",
+      "Set ikon lengkap untuk Android, iOS, dan Windows, serta splash screen iPhone.",
+      "Service worker lebih tahan banting dan font disimpan lokal.",
+    ],
+  },
+  {
+    v: "3.0.0",
+    title: "Perbaikan kartu",
+    items: [
+      "Kartu tetap jadi walau font atau foto bermasalah.",
+      "Pesan error menampilkan penyebabnya, dan tombol Bagikan lebih andal.",
+    ],
+  },
+  {
+    v: "2.0.0",
+    title: "Kartu story",
+    items: [
+      "Unduh kartu acara sebagai gambar story 9:16.",
+      "Bagikan kartu langsung ke aplikasi lain beserta tautan.",
+    ],
+  },
+  {
+    v: "1.0.0",
+    title: "Rilis pertama",
+    items: [
+      "Kalender hitung mundur dengan hari, jam, menit, dan detik.",
+      "Foto acara tersimpan di perangkat dan tampil di kalender.",
+      "Bisa dijalankan di localhost, dipasang sebagai PWA, dan jalan offline.",
+      "Cadangkan dan pulihkan data, ikon, serta gambar OG.",
+    ],
+  },
+];

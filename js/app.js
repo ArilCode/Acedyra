@@ -1,0 +1,2230 @@
+/* Acedyra: logika aplikasi. Dibaca setelah content.js dan boot.js. */
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const pad = (n) => String(n).padStart(2, "0");
+const keyOf = (d) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const localInput = (d) =>
+  `${keyOf(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmtDate = (s) =>
+  new Date(s).toLocaleString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const MB = 1048576;
+const DAY = 864e5;
+const fmtBytes = (n) =>
+  n < 1024
+    ? `${n} B`
+    : n < MB
+      ? `${Math.round(n / 1024)} KB`
+      : `${(n / MB).toFixed(1).replace(".", ",")} MB`;
+const fmtDur = (s) =>
+  `${(Math.round(s * 10) / 10).toString().replace(".", ",")} dtk`;
+const uid = () =>
+  crypto.randomUUID
+    ? crypto.randomUUID()
+    : Date.now() + "-" + Math.random().toString(36).slice(2);
+const hashStr = (s) => {
+  let h = 0;
+  for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h;
+};
+
+/* ---------- penyimpanan (IndexedDB) ---------- */
+let db;
+const DB_NAME = "countdown-calendar"; // nama lama dipertahankan supaya data yang sudah ada tidak hilang
+const openDB = () =>
+  new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 2);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains("events"))
+        d.createObjectStore("events", { keyPath: "id" });
+      if (!d.objectStoreNames.contains("files")) d.createObjectStore("files");
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+const store = (name, mode) => db.transaction(name, mode).objectStore(name);
+const req = (r) =>
+  new Promise((res, rej) => {
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+const dbAll = () => req(store("events", "readonly").getAll());
+const dbPut = (e) => req(store("events", "readwrite").put(e));
+const dbDel = (id) => req(store("events", "readwrite").delete(id));
+const fileGet = (k) => req(store("files", "readonly").get(k));
+const filePut = (k, v) => req(store("files", "readwrite").put(v, k));
+const fileDel = (k) => req(store("files", "readwrite").delete(k));
+
+/* ---------- pengaturan ---------- */
+const DEFAULTS = {
+  style: "glass",
+  mode: "system",
+  panelBlur: 22,
+  bgBlur: 0,
+  navStyle: "bar",
+  navOrder: ["main", "cal", "add", "menu"],
+  trashDays: 7,
+  ball: { side: "right", y: 0.62 },
+};
+function loadSettings() {
+  let s = {};
+  try {
+    s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") || {};
+  } catch {}
+  const m = { ...DEFAULTS, ...s };
+  if (
+    !Array.isArray(m.navOrder) ||
+    m.navOrder.length !== 4 ||
+    !DEFAULTS.navOrder.every((x) => m.navOrder.includes(x))
+  )
+    m.navOrder = [...DEFAULTS.navOrder];
+  if (!STYLES.some((x) => x.id === m.style)) m.style = "glass";
+  return m;
+}
+let settings = loadSettings();
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {}
+}
+const clockText = () =>
+  new Date().toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+/* Memasang gaya, mode, blur, dan warna bar status browser. */
+function applyTheme() {
+  const root = document.documentElement;
+  const mode = resolveMode(settings.mode);
+  root.dataset.style = settings.style;
+  root.dataset.mode = mode;
+  root.dataset.nav = settings.navStyle;
+  root.style.colorScheme = mode;
+  root.style.setProperty("--panel-blur", settings.panelBlur + "px");
+  root.style.setProperty("--bg-blur", settings.bgBlur + "px");
+  const st = STYLES.find((s) => s.id === settings.style) || STYLES[0];
+  const meta = $('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", st.themeColor[mode]);
+  const nav = $("#nav");
+  if (nav) nav.dataset.clock = clockText();
+}
+// bar status mengikuti waktu: cek tiap 30 detik (mode "sesuai waktu"), dan saat tema perangkat berubah
+setInterval(() => {
+  const nav = $("#nav");
+  if (nav) nav.dataset.clock = clockText();
+  if (
+    settings.mode === "time" &&
+    document.documentElement.dataset.mode !== resolveMode("time")
+  )
+    applyTheme();
+}, 30000);
+if (window.matchMedia) {
+  const mq = matchMedia("(prefers-color-scheme: dark)");
+  const onChange = () => settings.mode === "system" && applyTheme();
+  mq.addEventListener
+    ? mq.addEventListener("change", onChange)
+    : mq.addListener && mq.addListener(onChange);
+}
+
+/* ---------- toast ---------- */
+function toast(msg, ms = 2400, action) {
+  const t = $("#toast");
+  $("#toastMsg").textContent = msg;
+  const b = $("#toastAct");
+  b.hidden = !action;
+  if (action) {
+    b.textContent = action.label;
+    b.onclick = () => {
+      t.classList.remove("show", "act");
+      action.fn();
+    };
+  }
+  t.classList.toggle("act", !!action);
+  t.classList.add("show");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => t.classList.remove("show", "act"), ms);
+}
+
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- media: foto, GIF, video (acara dan latar belakang) ---------- */
+const bad = (msg) => Object.assign(new Error(msg), { user: true });
+
+// Mengenali jenis file dari isinya, bukan dari nama atau Content-Type yang kadang salah.
+async function sniff(blob) {
+  const b = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const s = (i, n) => String.fromCharCode(...b.slice(i, i + n));
+  if (s(0, 4) === "GIF8") return "gif";
+  if (b[0] === 0xff && b[1] === 0xd8) return "image";
+  if (b[0] === 0x89 && s(1, 3) === "PNG") return "image";
+  if (s(0, 4) === "RIFF" && s(8, 4) === "WEBP") return "image";
+  if (s(0, 2) === "BM") return "image";
+  if (s(4, 4) === "ftyp")
+    return ["avif", "avis", "heic", "heix", "mif1", "msf1"].includes(s(8, 4))
+      ? "image"
+      : "video";
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3)
+    return "video";
+  if (blob.type === "image/gif") return "gif";
+  if (/^image\//.test(blob.type)) return "image";
+  if (/^video\//.test(blob.type)) return "video";
+  return null;
+}
+
+function checkDims(w, h) {
+  if (Math.max(w, h) < LIMITS.minLong || Math.min(w, h) < LIMITS.minShort)
+    throw bad(
+      `Resolusi terlalu kecil (${w}×${h} px). Minimal ${LIMITS.minLong}×${LIMITS.minShort} px.`,
+    );
+}
+
+// Membaca ukuran dan lama putar GIF langsung dari datanya.
+function gifInfo(buf) {
+  const v = new Uint8Array(buf);
+  const w = v[6] | (v[7] << 8);
+  const h = v[8] | (v[9] << 8);
+  let p = 13;
+  if (v[10] & 0x80) p += 3 * (1 << ((v[10] & 7) + 1));
+  let dur = 0;
+  while (p < v.length) {
+    const b = v[p++];
+    if (b === 0x21) {
+      const label = v[p++];
+      if (label === 0xf9) dur += (v[p + 2] | (v[p + 3] << 8) || 10) / 100;
+      let size = v[p++];
+      while (size) {
+        p += size;
+        size = v[p++];
+      }
+    } else if (b === 0x2c) {
+      const lf = v[p + 8];
+      p += 9;
+      if (lf & 0x80) p += 3 * (1 << ((lf & 7) + 1));
+      p++;
+      let size = v[p++];
+      while (size) {
+        p += size;
+        size = v[p++];
+      }
+    } else break;
+  }
+  return { w, h, dur };
+}
+
+async function posterOf(source, w, h, max = 800) {
+  const k = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
+  c.getContext("2d").drawImage(source, 0, 0, c.width, c.height);
+  return new Promise((r) => c.toBlob(r, "image/jpeg", 0.8));
+}
+
+function probeVideo(blob) {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement("video");
+    const url = URL.createObjectURL(blob);
+    v.preload = "metadata";
+    v.muted = true;
+    v.playsInline = true;
+    let done = false;
+    const finish = (fn, x) => {
+      if (done) return;
+      done = true;
+      URL.revokeObjectURL(url);
+      fn(x);
+    };
+    v.onerror = () =>
+      finish(
+        reject,
+        bad(
+          "Video tidak bisa diputar di browser ini. Gunakan MP4 (H.264) atau WebM.",
+        ),
+      );
+    v.onloadedmetadata = () => {
+      const info = { w: v.videoWidth, h: v.videoHeight, dur: v.duration };
+      const grab = async () => {
+        try {
+          finish(resolve, {
+            ...info,
+            poster: await posterOf(v, info.w, info.h),
+          });
+        } catch {
+          finish(resolve, { ...info, poster: null });
+        }
+      };
+      if (info.dur > LIMITS.videoSec + 0.5)
+        return finish(resolve, { ...info, poster: null });
+      v.onseeked = grab;
+      v.currentTime = Math.min(0.1, (info.dur || 1) / 2);
+      setTimeout(() => finish(resolve, { ...info, poster: null }), 4000);
+    };
+    setTimeout(
+      () => finish(reject, bad("Video terlalu lama dibaca. Coba file lain.")),
+      20000,
+    );
+    v.src = url;
+  });
+}
+
+/* Memeriksa syarat lalu menyiapkan media untuk disimpan. Foto dikecilkan, GIF dan video disimpan apa adanya. */
+async function processMedia(blob, maxDim = 1600) {
+  const kind = await sniff(blob);
+  if (!kind)
+    throw bad(
+      "Format tidak didukung. Pakai JPG, PNG, WebP, GIF, MP4, atau WebM.",
+    );
+  const orig = blob.size;
+  if (kind === "image") {
+    if (orig > LIMITS.imageMB * MB)
+      throw bad(
+        `Foto terlalu besar (${fmtBytes(orig)}). Maksimal ${LIMITS.imageMB} MB.`,
+      );
+    let bmp;
+    try {
+      bmp = await createImageBitmap(blob);
+    } catch {
+      throw bad("Foto tidak bisa dibaca. Coba JPG, PNG, atau WebP.");
+    }
+    checkDims(bmp.width, bmp.height);
+    const k = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * k);
+    const h = Math.round(bmp.height * k);
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const x = c.getContext("2d");
+    x.fillStyle = "#fff";
+    x.fillRect(0, 0, w, h);
+    x.drawImage(bmp, 0, 0, w, h);
+    const out = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.86));
+    return {
+      kind,
+      blob: out,
+      w,
+      h,
+      size: out.size,
+      orig,
+      origW: bmp.width,
+      origH: bmp.height,
+    };
+  }
+  if (kind === "gif") {
+    if (orig > LIMITS.gifMB * MB)
+      throw bad(
+        `GIF terlalu besar (${fmtBytes(orig)}). Maksimal ${LIMITS.gifMB} MB.`,
+      );
+    const g = gifInfo(await blob.arrayBuffer());
+    checkDims(g.w, g.h);
+    if (g.dur > LIMITS.gifSec + 0.05)
+      throw bad(
+        `GIF terlalu panjang (${fmtDur(g.dur)}). Maksimal ${LIMITS.gifSec} detik.`,
+      );
+    let poster = null;
+    try {
+      poster = await posterOf(await createImageBitmap(blob), g.w, g.h);
+    } catch {}
+    return {
+      kind,
+      blob,
+      poster,
+      w: g.w,
+      h: g.h,
+      size: orig,
+      orig,
+      duration: g.dur,
+    };
+  }
+  if (orig > LIMITS.videoMB * MB)
+    throw bad(
+      `Video terlalu besar (${fmtBytes(orig)}). Maksimal ${LIMITS.videoMB} MB.`,
+    );
+  const v = await probeVideo(blob);
+  checkDims(v.w, v.h);
+  if (v.dur > LIMITS.videoSec + 0.5)
+    throw bad(
+      `Video terlalu panjang (${fmtDur(v.dur)}). Maksimal ${LIMITS.videoSec} detik.`,
+    );
+  return {
+    kind,
+    blob,
+    poster: v.poster,
+    w: v.w,
+    h: v.h,
+    size: orig,
+    orig,
+    duration: v.dur,
+  };
+}
+
+function describeMedia(m) {
+  if (!m) return "";
+  const name = { image: "Foto", gif: "GIF", video: "Video" }[m.kind] || "Media";
+  if (!m.w)
+    return `${name} · ${fmtBytes(m.size || (m.blob && m.blob.size) || 0)}`;
+  let t = `${name} ${m.w}×${m.h} px · ${fmtBytes(m.size)}`;
+  if (m.duration) t += ` · ${fmtDur(m.duration)}`;
+  if (m.orig && m.orig !== m.size)
+    t += ` (asli ${fmtBytes(m.orig)}${m.origW && m.origW !== m.w ? `, ${m.origW}×${m.origH}` : ""})`;
+  return t + ". Tersimpan di perangkat, tetap tampil saat offline.";
+}
+
+/* Mengunduh media dari link supaya tersimpan offline. Bila situs asal tidak mengizinkan, coba lewat proxy gambar publik. */
+async function fetchRemote(url) {
+  url = url.trim();
+  if (!/^https?:\/\//i.test(url))
+    throw bad("Link harus diawali http:// atau https://");
+  if (navigator.onLine === false)
+    throw bad("Kamu sedang offline. Link perlu internet untuk diunduh.");
+  const isVideo = /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url);
+  const tries = [url];
+  if (!isVideo)
+    tries.push(
+      `https://wsrv.nl/?url=${encodeURIComponent(url)}${/\.gif(\?|#|$)/i.test(url) ? "&n=-1" : ""}`,
+    );
+  const maxBytes = LIMITS.videoMB * MB + MB;
+  for (const u of tries) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const res = await fetch(u, {
+        mode: "cors",
+        credentials: "omit",
+        signal: ctl.signal,
+      });
+      if (!res.ok) continue;
+      const len = +res.headers.get("content-length");
+      if (len > maxBytes)
+        throw bad(`File di link terlalu besar (${fmtBytes(len)}).`);
+      const blob = await res.blob();
+      if (blob.size > maxBytes)
+        throw bad(`File di link terlalu besar (${fmtBytes(blob.size)}).`);
+      return blob;
+    } catch (e) {
+      if (e.user) throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw bad(
+    isVideo
+      ? "Video dari link ini diblokir pemilik situs. Unduh videonya lalu pilih dari galeri."
+      : "Link ini tidak bisa diunduh (diblokir pemilik situs atau alamatnya salah). Unduh dulu lalu pilih dari galeri.",
+  );
+}
+
+const mediaOf = (e) =>
+  e.media || (e.photo ? { kind: "image", blob: e.photo } : null);
+
+/* ---------- state ---------- */
+let events = [], // acara aktif
+  trash = [], // acara yang dihapus (sampah)
+  urls = new Map(), // gambar statis (foto, GIF, poster video) per acara
+  vurls = new Map(), // video per acara
+  view = new Date(),
+  editing = null,
+  mediaDraft = null,
+  draftUrl = null;
+view.setDate(1);
+
+function buildUrls(list) {
+  urls.forEach((u) => URL.revokeObjectURL(u));
+  vurls.forEach((u) => URL.revokeObjectURL(u));
+  urls.clear();
+  vurls.clear();
+  for (const e of list) {
+    const m = mediaOf(e);
+    if (!m || !m.blob) continue;
+    if (m.kind === "video") {
+      vurls.set(e.id, URL.createObjectURL(m.blob));
+      if (m.poster) urls.set(e.id, URL.createObjectURL(m.poster));
+    } else urls.set(e.id, URL.createObjectURL(m.blob));
+  }
+}
+
+async function reload() {
+  const all = await dbAll();
+  events = all.filter((e) => !e.deletedAt);
+  trash = all.filter((e) => e.deletedAt);
+  buildUrls(all);
+  render();
+  renderTrash();
+  renderMenuRows();
+  checkReminders();
+}
+
+/* ---------- tampilan ---------- */
+const gradIdx = (e) =>
+  e.grad != null ? e.grad : hashStr(e.id) % GRADIENTS.length;
+function cover(e) {
+  return urls.has(e.id)
+    ? `background-image:url(${urls.get(e.id)})`
+    : `background-image:${gradientCSS(gradIdx(e))}`;
+}
+const videoTag = (e) =>
+  vurls.has(e.id)
+    ? `<video class="mv" src="${vurls.get(e.id)}" muted loop playsinline autoplay preload="metadata" disablepictureinpicture></video>`
+    : "";
+
+const actions = (e) => `<div class="acts">
+  <button class="pri" data-act="share" data-id="${e.id}">Bagikan</button>
+  <button data-act="card" data-id="${e.id}">Unduh kartu</button>
+  <button data-act="edit" data-id="${e.id}">Ubah</button>
+  <button data-act="del" data-id="${e.id}">Hapus</button></div>`;
+
+function heroHTML(e) {
+  const t = new Date(e.date).getTime();
+  return `<article class="hero cover" style="${cover(e)}">${videoTag(e)}
+    <div class="hero-shade"></div>
+    <div class="hero-body" data-title="${esc(e.title)}">
+      <h2>${esc(e.title)}</h2>
+      <p class="hero-date">${fmtDate(e.date)}</p>
+      <div class="big" data-cd="${t}" data-mode="big">
+        <div><b data-u="d">0</b><span>hari</span></div>
+        <div><b data-u="h">0</b><span>jam</span></div>
+        <div><b data-u="m">0</b><span>menit</span></div>
+        <div><b data-u="s">0</b><span>detik</span></div>
+      </div>
+      <div class="bar"><i data-prog data-from="${e.createdAt}" data-to="${t}"></i></div>
+      ${e.note ? `<p class="note">${esc(e.note)}</p>` : ""}
+      ${remHTML(e)}
+      ${actions(e)}
+    </div></article>`;
+}
+
+function cardHTML(e, past) {
+  const t = new Date(e.date).getTime();
+  return `<article class="card ${past ? "past" : ""}" data-title="${esc(e.title)}">
+    <div class="cover" style="${cover(e)}">${videoTag(e)}</div>
+    <div class="card-body">
+      <h3>${esc(e.title)}</h3>
+      <div class="d">${fmtDate(e.date)}</div>
+      <div class="mini" data-cd="${t}" data-mode="mini"></div>
+      ${remHTML(e)}
+      ${past ? "" : `<div class="bar"><i data-prog data-from="${e.createdAt}" data-to="${t}"></i></div>`}
+      ${actions(e)}
+    </div></article>`;
+}
+
+function render() {
+  const now = Date.now();
+  const sorted = [...events].sort(
+    (a, b) => new Date(a.date) - new Date(b.date),
+  );
+  const up = sorted.filter((e) => new Date(e.date) > now);
+  const past = sorted.filter((e) => new Date(e.date) <= now).reverse();
+  let html = "";
+  if (!events.length) {
+    html = `<div class="empty"><h2>Belum ada acara</h2><p>Tambahkan acara pertama beserta foto kenangannya.</p><button class="btn primary" data-act="new">Tambah acara</button></div>`;
+  } else {
+    if (up.length) html += heroHTML(up[0]);
+    if (up.length > 1)
+      html += `<h2 class="sec-title">Akan datang</h2><div class="grid">${up
+        .slice(1)
+        .map((e) => cardHTML(e, false))
+        .join("")}</div>`;
+    if (past.length)
+      html += `<h2 class="sec-title">Sudah lewat</h2><div class="grid">${past.map((e) => cardHTML(e, true)).join("")}</div>`;
+  }
+  $("#main").innerHTML = html;
+  observeVideos();
+  renderCal();
+  tick();
+}
+
+/* Video hanya diputar saat terlihat di layar, supaya hemat baterai. */
+let videoObserver = null;
+function observeVideos() {
+  if (!("IntersectionObserver" in window)) return;
+  if (!videoObserver)
+    videoObserver = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        try {
+          if (en.isIntersecting) en.target.play().catch(() => {});
+          else en.target.pause();
+        } catch {}
+      });
+    });
+  videoObserver.disconnect();
+  $$("video.mv").forEach((v) => videoObserver.observe(v));
+}
+document.addEventListener("visibilitychange", () => {
+  $$("video.mv, #bgLayer video").forEach((v) => {
+    try {
+      if (document.hidden) v.pause();
+      else if (v.closest("#bgLayer") || v.getBoundingClientRect().bottom > 0)
+        v.play().catch(() => {});
+    } catch {}
+  });
+});
+
+function renderCal() {
+  const y = view.getFullYear(),
+    m = view.getMonth();
+  const byDay = {};
+  events.forEach((e) => (byDay[keyOf(new Date(e.date))] ||= []).push(e));
+  const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+  const today = keyOf(new Date());
+  let cells = "";
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(y, m, 1 - offset + i),
+      k = keyOf(d),
+      list = byDay[k] || [];
+    const ph = list.find((e) => urls.has(e.id));
+    const style = ph
+      ? `style="background-image:linear-gradient(rgba(10,14,30,.3),rgba(10,14,30,.55)),url(${urls.get(ph.id)})"`
+      : "";
+    cells += `<button class="day ${d.getMonth() !== m ? "other" : ""} ${k === today ? "today" : ""} ${list.length ? "has" : ""} ${ph ? "photo" : ""}" data-act="day" data-date="${k}" ${style} title="${esc(list.map((e) => e.title).join(", ") || "Tambah acara")}">${d.getDate()}${list.length > 1 ? `<span class="n">${list.length}</span>` : ""}</button>`;
+  }
+  $("#cal").innerHTML = `<div class="cal-head">
+    <div class="cal-title">${view.toLocaleDateString("id-ID", { month: "long", year: "numeric" })}</div>
+    <div class="cal-nav"><button data-act="prev" aria-label="Bulan sebelumnya">‹</button><button data-act="today">Hari ini</button><button data-act="next" aria-label="Bulan berikutnya">›</button></div></div>
+    <div class="dow">${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((s) => `<span>${s}</span>`).join("")}</div>
+    <div class="days">${cells}</div>`;
+  const inMonth = events
+    .filter((e) => {
+      const d = new Date(e.date);
+      return d.getFullYear() === y && d.getMonth() === m;
+    })
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+  $("#mlist").innerHTML = inMonth.length
+    ? `<h3>Acara bulan ini</h3>` +
+      inMonth
+        .map((e) => {
+          const d = new Date(e.date);
+          return `<button data-act="edit" data-id="${e.id}"><b>${d.getDate()}</b><div><div>${esc(e.title)}</div><p>${d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</p></div></button>`;
+        })
+        .join("")
+    : "";
+}
+
+/* ---------- hitung mundur ---------- */
+function tick() {
+  const now = Date.now();
+  document.querySelectorAll("[data-cd]").forEach((el) => {
+    const diff = +el.dataset.cd - now;
+    if (el.dataset.mode === "big") {
+      if (diff <= 0) {
+        if (!tick.busy) {
+          tick.busy = true;
+          render();
+          tick.busy = false;
+        }
+        return;
+      }
+      const s = Math.floor(diff / 1000);
+      const v = {
+        d: Math.floor(s / 86400),
+        h: Math.floor((s % 86400) / 3600),
+        m: Math.floor((s % 3600) / 60),
+        s: s % 60,
+      };
+      for (const k in v)
+        el.querySelector(`[data-u=${k}]`).textContent =
+          k === "d" ? v[k] : pad(v[k]);
+    } else {
+      const s = Math.floor(Math.abs(diff) / 1000);
+      const d = Math.floor(s / 86400),
+        h = Math.floor((s % 86400) / 3600),
+        m = Math.floor((s % 3600) / 60),
+        sec = s % 60;
+      if (diff > 0)
+        el.textContent =
+          d > 0 ? `${d} hari ${h} jam` : `${h} jam ${m} mnt ${sec} dtk`;
+      else
+        el.textContent =
+          d > 0
+            ? `Lewat ${d} hari lalu`
+            : h > 0
+              ? `Lewat ${h} jam lalu`
+              : "Baru saja lewat";
+    }
+  });
+  document.querySelectorAll("[data-prog]").forEach((el) => {
+    const a = +el.dataset.from,
+      b = +el.dataset.to;
+    el.style.width =
+      Math.max(2, Math.min(100, ((now - a) / (b - a)) * 100)) + "%";
+  });
+}
+
+/* ---------- form tambah dan ubah acara ---------- */
+const dlg = $("#dlg");
+$("#mediaLimits").textContent = "Syarat unggah: " + LIMITS_TEXT;
+
+function setPreview() {
+  const box = $("#fPrev");
+  if (draftUrl) URL.revokeObjectURL(draftUrl);
+  draftUrl = null;
+  box.innerHTML = "";
+  box.style.backgroundImage = "";
+  if (!mediaDraft) {
+    $("#mediaInfo").textContent =
+      "Belum ada media. Acara akan memakai warna gradien.";
+    return;
+  }
+  draftUrl = URL.createObjectURL(mediaDraft.blob);
+  if (mediaDraft.kind === "video") {
+    const v = document.createElement("video");
+    v.src = draftUrl;
+    v.muted = true;
+    v.loop = true;
+    v.autoplay = true;
+    v.playsInline = true;
+    box.append(v);
+    try {
+      v.play().catch(() => {});
+    } catch {}
+  } else box.style.backgroundImage = `url(${draftUrl})`;
+  $("#mediaInfo").textContent = describeMedia(mediaDraft);
+}
+
+function openForm(e, dateKey) {
+  editing = e || null;
+  $("#fTitle").textContent = e ? "Ubah acara" : "Tambah acara";
+  $("#fName").value = e ? e.title : "";
+  $("#fNote").value = e ? e.note || "" : "";
+  if (e) $("#fDate").value = e.date;
+  else if (dateKey) $("#fDate").value = dateKey + "T09:00";
+  else {
+    const d = new Date(Date.now() + DAY);
+    d.setHours(9, 0, 0, 0);
+    $("#fDate").value = localInput(d);
+  }
+  mediaDraft = e ? mediaOf(e) : null;
+  $("#fLink").value = mediaDraft && mediaDraft.src ? mediaDraft.src : "";
+  $("#fFile").value = "";
+  setPreview();
+  remDraft = new Set(e && e.reminders ? e.reminders : []);
+  $("#remNum").value = "";
+  renderChips();
+  updateRemStatus();
+  dlg.showModal();
+  $("#fName").focus();
+}
+
+async function useMedia(getBlob, src) {
+  $("#mediaInfo").textContent = "Memproses…";
+  try {
+    const m = await processMedia(await getBlob(), 1600);
+    if (src) m.src = src;
+    mediaDraft = m;
+    setPreview();
+    toast("Media siap disimpan.");
+  } catch (err) {
+    const msg =
+      err && err.user
+        ? err.message
+        : "Media tidak bisa dibaca. Coba file lain.";
+    setPreview();
+    $("#mediaInfo").textContent = msg;
+    toast(msg, 5500);
+  }
+}
+$("#fFile").addEventListener("change", async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  await useMedia(() => f);
+  ev.target.value = "";
+});
+$("#fLinkGo").onclick = async () => {
+  const url = $("#fLink").value.trim();
+  if (!url) return toast("Tempel link foto, GIF, atau video dulu.");
+  $("#fLinkGo").disabled = true;
+  await useMedia(() => fetchRemote(url), url);
+  $("#fLinkGo").disabled = false;
+};
+$("#fLink").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    $("#fLinkGo").click();
+  }
+});
+$("#fClear").onclick = () => {
+  mediaDraft = null;
+  $("#fLink").value = "";
+  $("#fFile").value = "";
+  setPreview();
+};
+$("#fCancel").onclick = () => dlg.close();
+dlg.addEventListener("close", () => {
+  if (draftUrl) URL.revokeObjectURL(draftUrl);
+  draftUrl = null;
+  $("#fPrev").innerHTML = "";
+});
+
+// memilih gradien acak yang belum dipakai acara lain
+function pickGrad() {
+  const used = new Set(events.map(gradIdx));
+  let g = Math.floor(Math.random() * GRADIENTS.length);
+  for (let i = 0; i < 30 && used.has(g) && used.size < GRADIENTS.length; i++)
+    g = Math.floor(Math.random() * GRADIENTS.length);
+  return g;
+}
+
+$("#form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const item = {
+    id: editing ? editing.id : uid(),
+    title: $("#fName").value.trim(),
+    date: $("#fDate").value,
+    note: $("#fNote").value.trim(),
+    media: mediaDraft,
+    createdAt: editing ? editing.createdAt : Date.now(),
+    grad: editing && editing.grad != null ? editing.grad : pickGrad(),
+  };
+  item.reminders = [...remDraft].sort((a, b) => a - b);
+  item.fired = {};
+  const startAt = new Date(item.date).getTime();
+  const sameDate = editing && editing.date === item.date;
+  for (const m of item.reminders) {
+    const before = sameDate && editing.fired ? editing.fired[m] : 0;
+    // pengingat yang waktunya sudah lewat saat disimpan tidak dibunyikan
+    if (before || startAt - m * 60000 <= Date.now())
+      item.fired[m] = before || Date.now();
+  }
+  try {
+    await dbPut(item);
+    dlg.close();
+    await reload();
+    toast("Acara tersimpan");
+  } catch {
+    toast("Gagal menyimpan. Coba lagi.");
+  }
+});
+
+/* ---------- pengingat ---------- */
+const PRESET_MIN = [5, 60, 1440];
+let remDraft = new Set();
+const hasNotif = () => "Notification" in window;
+const notifState = () => (hasNotif() ? Notification.permission : "unsupported");
+
+function remLabel(m) {
+  if (m % 1440 === 0) return `${m / 1440} hari`;
+  if (m % 60 === 0) return `${m / 60} jam`;
+  return `${m} menit`;
+}
+function humanLeft(ms) {
+  const m = Math.max(1, Math.round(ms / 60000));
+  const d = Math.floor(m / 1440),
+    h = Math.floor((m % 1440) / 60),
+    mm = m % 60;
+  const p = [];
+  if (d) p.push(`${d} hari`);
+  if (h) p.push(`${h} jam`);
+  if (mm && !d) p.push(`${mm} menit`);
+  return p.join(" ");
+}
+function remHTML(e) {
+  if (!e.reminders || !e.reminders.length) return "";
+  const bell =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9zM10 19a2 2 0 0 0 4 0" /></svg>';
+  return `<p class="rem">${bell}Pengingat ${e.reminders.map(remLabel).join(", ")} sebelum</p>`;
+}
+
+function renderChips() {
+  const all = [...new Set([...PRESET_MIN, ...remDraft])].sort((a, b) => a - b);
+  $("#remChips").innerHTML = all
+    .map((m) => {
+      const on = remDraft.has(m);
+      const custom = !PRESET_MIN.includes(m);
+      return `<button type="button" class="chip ${on ? "on" : ""}" data-m="${m}" aria-pressed="${on}">${remLabel(m)}${custom ? " ×" : ""}</button>`;
+    })
+    .join("");
+}
+function updateRemStatus() {
+  $("#remStatus").textContent = {
+    unsupported:
+      "Browser ini belum mendukung notifikasi. Di iPhone, tambahkan ke Layar Utama dulu, atau simpan ke kalender HP.",
+    denied: "Notifikasi diblokir. Aktifkan lewat pengaturan situs di browser.",
+    default:
+      "Izin notifikasi belum diberikan. Memilih pengingat akan memintanya.",
+    granted:
+      "Notifikasi aktif. Pengingat paling andal saat aplikasi terbuka. Untuk saat aplikasi tertutup, simpan ke kalender HP.",
+  }[notifState()];
+}
+function updateNotifRow() {
+  const el = $("#notifState");
+  if (!el) return;
+  el.textContent = {
+    unsupported: "Browser ini belum mendukung notifikasi.",
+    denied: "Notifikasi diblokir. Aktifkan lewat pengaturan situs di browser.",
+    default:
+      "Notifikasi belum aktif. Ketuk tombol di bawah untuk mengaktifkan dan mencoba.",
+    granted:
+      "Notifikasi aktif. Ketuk tombol di bawah untuk mengirim notifikasi percobaan.",
+  }[notifState()];
+  renderMenuRows();
+}
+async function askPermission() {
+  if (hasNotif() && Notification.permission === "default") {
+    try {
+      await Notification.requestPermission();
+    } catch {}
+    if (Notification.permission === "granted") registerBackground();
+  }
+  updateRemStatus();
+  updateNotifRow();
+}
+
+$("#remChips").addEventListener("click", (ev) => {
+  const b = ev.target.closest(".chip");
+  if (!b) return;
+  const m = +b.dataset.m;
+  if (remDraft.has(m)) remDraft.delete(m);
+  else {
+    remDraft.add(m);
+    askPermission();
+  }
+  renderChips();
+});
+$("#remAdd").onclick = () => {
+  const n = Math.floor(+$("#remNum").value);
+  const m = n * +$("#remUnit").value;
+  if (!(n >= 1) || m > 525600)
+    return toast("Isi angka 1 atau lebih, maksimal 365 hari.");
+  remDraft.add(m);
+  $("#remNum").value = "";
+  renderChips();
+  askPermission();
+};
+$("#remNum").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    $("#remAdd").click();
+  }
+});
+
+async function pushNotice(title, options) {
+  const base = {
+    icon: "icons/icon-192.png",
+    badge: "icons/icon-monochrome-512.png",
+    lang: "id",
+  };
+  const reg =
+    "serviceWorker" in navigator
+      ? await navigator.serviceWorker.getRegistration()
+      : null;
+  if (reg) await reg.showNotification(title, { ...base, ...options });
+  else new Notification(title, { ...base, ...options });
+}
+const showReminder = (e) =>
+  pushNotice(e.title, {
+    body: `${humanLeft(new Date(e.date).getTime() - Date.now())} lagi · ${fmtDate(e.date)}`,
+    tag: `acedyra-${e.id}`,
+    data: { id: e.id },
+  });
+
+// Memeriksa pengingat yang sudah waktunya. Berjalan saat aplikasi terbuka, dan sekali lagi saat dibuka kembali.
+let checking = false;
+async function checkReminders() {
+  if (checking || notifState() !== "granted") return;
+  checking = true;
+  try {
+    const now = Date.now();
+    for (const e of events) {
+      const t = new Date(e.date).getTime();
+      if (!(t > now) || !e.reminders || !e.reminders.length) continue;
+      const fired = { ...(e.fired || {}) };
+      const due = e.reminders.filter((m) => t - m * 60000 <= now && !fired[m]);
+      if (!due.length) continue;
+      due.forEach((m) => (fired[m] = now)); // yang menumpuk cukup satu notifikasi
+      e.fired = fired;
+      await dbPut(e);
+      await showReminder(e);
+    }
+  } catch (err) {
+    console.error("Pengingat gagal", err);
+  } finally {
+    checking = false;
+  }
+}
+setInterval(checkReminders, 20000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkReminders();
+});
+
+// Cadangan: minta browser mengecek pengingat di latar belakang (hanya Chrome Android, waktunya tidak pasti).
+async function registerBackground() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if (!("periodicSync" in reg)) return;
+    const st = await navigator.permissions.query({
+      name: "periodic-background-sync",
+    });
+    if (st.state === "granted")
+      await reg.periodicSync.register("acedyra-reminders", {
+        minInterval: 15 * 60 * 1000,
+      });
+  } catch {}
+}
+if (notifState() === "granted") registerBackground();
+
+$("#notifBtn").onclick = async () => {
+  if (notifState() === "unsupported")
+    return toast("Browser ini belum mendukung notifikasi.", 5000);
+  await askPermission();
+  if (notifState() === "granted")
+    await pushNotice("Acedyra", {
+      body: "Notifikasi aktif. Pengingat acaramu akan muncul seperti ini.",
+      tag: "acedyra-test",
+    });
+  else if (notifState() === "denied")
+    toast(
+      "Notifikasi diblokir. Aktifkan lewat pengaturan situs di browser.",
+      6000,
+    );
+  updateNotifRow();
+};
+
+// Pengingat yang andal saat aplikasi tertutup: simpan ke kalender HP lewat file .ics
+const icsText = (t) =>
+  String(t)
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r?\n/g, "\\n");
+const icsDate = (d) =>
+  d
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+const icsTrigger = (m) =>
+  m % 1440 === 0
+    ? `-P${m / 1440}D`
+    : m % 60 === 0
+      ? `-PT${m / 60}H`
+      : `-PT${m}M`;
+$("#icsBtn").onclick = () => {
+  const title = $("#fName").value.trim();
+  const val = $("#fDate").value;
+  if (!title || !val) return toast("Isi nama dan tanggal acara dulu.");
+  const start = new Date(val);
+  const note = $("#fNote").value.trim();
+  const alarms = [...remDraft]
+    .sort((a, b) => a - b)
+    .flatMap((m) => [
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${icsText(title)}`,
+      `TRIGGER:${icsTrigger(m)}`,
+      "END:VALARM",
+    ]);
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Acedyra//ID",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `UID:${editing ? editing.id : Date.now()}@acedyra`,
+    `DTSTAMP:${icsDate(new Date())}`,
+    `DTSTART:${icsDate(start)}`,
+    `DTEND:${icsDate(new Date(start.getTime() + 36e5))}`,
+    `SUMMARY:${icsText(title)}`,
+    `DESCRIPTION:${icsText((note ? note + "\n" : "") + "Dibuat dengan Acedyra: " + APP_URL)}`,
+    ...alarms,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  const name =
+    title
+      .replace(/[^\w\- ]+/g, "")
+      .trim()
+      .replace(/\s+/g, "-")
+      .toLowerCase() || "acara";
+  download(
+    new Blob([lines.join("\r\n") + "\r\n"], {
+      type: "text/calendar;charset=utf-8",
+    }),
+    `${name}-acedyra.ics`,
+  );
+  toast(
+    "File kalender diunduh. Buka file itu untuk menambahkannya ke kalender HP.",
+    5000,
+  );
+};
+
+/* ---------- aksi di acara: hapus ke sampah, pulihkan, kartu ---------- */
+async function trashEvent(e) {
+  e.deletedAt = Date.now();
+  await dbPut(e);
+  await reload();
+  toast("Dipindahkan ke Sampah", 7000, {
+    label: "Urungkan",
+    fn: () => restoreEvent(e),
+  });
+}
+async function restoreEvent(e) {
+  delete e.deletedAt;
+  await dbPut(e);
+  await reload();
+  toast("Acara dipulihkan");
+}
+
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-act]");
+  if (!b) return;
+  const act = b.dataset.act;
+  const e =
+    events.find((x) => x.id === b.dataset.id) ||
+    trash.find((x) => x.id === b.dataset.id);
+  if (act === "new") openForm();
+  else if (act === "menu") openMenu();
+  else if (act === "edit" && e && !e.deletedAt) openForm(e);
+  else if (act === "day") openForm(null, b.dataset.date);
+  else if (act === "del" && e) await trashEvent(e);
+  else if (act === "restore" && e) await restoreEvent(e);
+  else if (act === "purge" && e) {
+    if (confirm(`Hapus permanen "${e.title}"? Ini tidak bisa dibatalkan.`)) {
+      await dbDel(e.id);
+      await reload();
+      toast("Dihapus permanen");
+    }
+  } else if (act === "card" && e) await saveCard(e);
+  else if (act === "share" && e) await shareCard(e);
+  else if (act === "prev") {
+    view.setMonth(view.getMonth() - 1);
+    renderCal();
+  } else if (act === "next") {
+    view.setMonth(view.getMonth() + 1);
+    renderCal();
+  } else if (act === "today") {
+    view = new Date();
+    view.setDate(1);
+    renderCal();
+  }
+});
+
+/* ---------- sampah ---------- */
+const trashLeft = (e) =>
+  Math.max(
+    0,
+    Math.ceil((e.deletedAt + settings.trashDays * DAY - Date.now()) / DAY),
+  );
+async function purgeTrash() {
+  const gone = trash.filter(
+    (e) => e.deletedAt + settings.trashDays * DAY <= Date.now(),
+  );
+  for (const e of gone) await dbDel(e.id);
+  if (gone.length) await reload();
+}
+function renderTrash() {
+  const list = $("#trashList");
+  if (!list) return;
+  const items = [...trash].sort((a, b) => b.deletedAt - a.deletedAt);
+  list.innerHTML = items.length
+    ? items
+        .map(
+          (e) => `<div class="trash-item">
+      <div class="th" style="${cover(e)}"></div>
+      <div class="tx"><b>${esc(e.title)}</b><small>Hilang permanen dalam ${trashLeft(e)} hari</small></div>
+      <div class="tb">
+        <button class="btn primary sm" data-act="restore" data-id="${e.id}">Pulihkan</button>
+        <button class="btn ghost sm" data-act="purge" data-id="${e.id}">Hapus</button>
+      </div></div>`,
+        )
+        .join("")
+    : '<p class="hint">Sampah kosong.</p>';
+  $("#trashCount").textContent = trash.length ? `(${trash.length})` : "";
+  $("#trashEmpty").hidden = !trash.length;
+  $("#trashChips").innerHTML = [1, 7, 14, 30]
+    .map(
+      (d) =>
+        `<button type="button" class="chip ${settings.trashDays === d ? "on" : ""}" data-d="${d}">${d} hari</button>`,
+    )
+    .join("");
+  $("#trashDays").value = settings.trashDays;
+}
+function setTrashDays(d) {
+  d = Math.floor(+d);
+  if (!(d >= 1 && d <= 365)) return toast("Isi 1 sampai 365 hari.");
+  settings.trashDays = d;
+  saveSettings();
+  renderTrash();
+  renderMenuRows();
+  purgeTrash();
+  toast(`Sampah dihapus permanen setelah ${d} hari`);
+}
+$("#trashChips").addEventListener("click", (ev) => {
+  const b = ev.target.closest(".chip");
+  if (b) setTrashDays(b.dataset.d);
+});
+$("#trashSet").onclick = () => setTrashDays($("#trashDays").value);
+$("#trashEmpty").onclick = async () => {
+  if (
+    !trash.length ||
+    !confirm(`Hapus permanen semua (${trash.length}) acara di sampah?`)
+  )
+    return;
+  for (const e of trash) await dbDel(e.id);
+  await reload();
+  toast("Sampah dikosongkan");
+};
+setInterval(purgeTrash, 30 * 60 * 1000);
+
+/* ---------- kartu story (unduh dan bagikan) ---------- */
+const APP_URL = new URL("./", location.href).href;
+const APP_HOST = APP_URL.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+function cardParts(e) {
+  const diff = new Date(e.date).getTime() - Date.now();
+  const future = diff > 0;
+  const s = Math.floor(Math.abs(diff) / 1000);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const tail = future ? "lagi" : "lalu";
+  if (d > 0)
+    return {
+      big: d,
+      label: `hari ${tail}`,
+      sub: `${h} jam ${m} menit`,
+      future,
+    };
+  if (h > 0) return { big: h, label: `jam ${tail}`, sub: `${m} menit`, future };
+  return { big: m, label: `menit ${tail}`, sub: "", future };
+}
+
+function wrapLines(ctx, text, maxW, maxLines) {
+  const lines = [];
+  let cur = "";
+  for (const w of text.split(/\s+/)) {
+    const t = cur ? cur + " " + w : w;
+    if (!cur || ctx.measureText(t).width <= maxW) cur = t;
+    else {
+      lines.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let l = lines[maxLines - 1];
+    while (l && ctx.measureText(l + "…").width > maxW) l = l.slice(0, -1);
+    lines[maxLines - 1] = l.trimEnd() + "…";
+  }
+  return lines;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+async function loadBitmap(blob) {
+  try {
+    return await createImageBitmap(blob);
+  } catch {
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return img;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+
+// gradien acak yang sama dengan di layar, digambar di kanvas
+function drawGradient(ctx, i, W, H) {
+  const [a, b, c] = GRADIENTS[i % GRADIENTS.length];
+  const g = ctx.createLinearGradient(0, 0, W * 0.6, H);
+  g.addColorStop(0, a);
+  g.addColorStop(1, b);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  for (const [x, y, col] of [
+    [0.12, 0.08, c + "cc"],
+    [0.92, 0.96, a + "d9"],
+  ]) {
+    const r = ctx.createRadialGradient(W * x, H * y, 0, W * x, H * y, W * 1.15);
+    r.addColorStop(0, col);
+    r.addColorStop(1, col.slice(0, 7) + "00");
+    ctx.fillStyle = r;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+// Kartu ukuran story (1080x1920). Isi penting dijauhkan dari tepi atas dan bawah.
+async function renderCard(e) {
+  await Promise.allSettled([
+    document.fonts.load('800 96px "Bricolage Grotesque"'),
+    document.fonts.load('600 40px "Figtree"'),
+    document.fonts.load('700 50px "Unbounded"'),
+  ]);
+  const W = 1080,
+    H = 1920,
+    P = 84,
+    SUN = "#FFC83D";
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d");
+  const font = (w, size, fam = "Figtree") =>
+    (ctx.font = `${w} ${size}px "${fam}", sans-serif`);
+  const spacing = (px) => {
+    if ("letterSpacing" in ctx) ctx.letterSpacing = px + "px";
+  };
+
+  // latar: foto atau poster video (menutupi penuh); kalau tidak ada, gradien acak acara itu
+  const m = mediaOf(e);
+  const src = m && (m.kind === "video" ? m.poster : m.blob);
+  let drew = false;
+  if (src) {
+    try {
+      const img = await loadBitmap(src);
+      const iw = img.naturalWidth || img.width,
+        ih = img.naturalHeight || img.height;
+      const k = Math.max(W / iw, H / ih);
+      ctx.drawImage(img, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
+      drew = true;
+    } catch (err) {
+      console.warn("Media tidak bisa digambar", err);
+    }
+  }
+  if (!drew) drawGradient(ctx, gradIdx(e), W, H);
+  const shade = ctx.createLinearGradient(0, 0, 0, H);
+  shade.addColorStop(0, "rgba(10,14,30,.45)");
+  shade.addColorStop(0.3, "rgba(10,14,30,.05)");
+  shade.addColorStop(0.5, "rgba(10,14,30,.35)");
+  shade.addColorStop(0.75, "rgba(10,14,30,.88)");
+  shade.addColorStop(1, "rgba(10,14,30,.94)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, W, H);
+
+  // logo + nama aplikasi
+  try {
+    const logo = await loadBitmap(
+      await (await fetch("icons/icon-192.png")).blob(),
+    );
+    ctx.save();
+    roundRect(ctx, P, 250, 88, 88, 22);
+    ctx.clip();
+    ctx.drawImage(logo, P, 250, 88, 88);
+    ctx.restore();
+  } catch {}
+  ctx.fillStyle = "#fff";
+  font(700, 44, "Unbounded");
+  spacing(-0.5);
+  ctx.fillText("Acedyra", P + 88 + 22, 250 + 59);
+
+  // judul (maksimal 3 baris)
+  font(800, 100, "Bricolage Grotesque");
+  spacing(-2);
+  const lines = wrapLines(ctx, e.title, W - P * 2, 3);
+  const lineH = 106;
+  lines.forEach((l, i) =>
+    ctx.fillText(l, P, 900 - (lines.length - 1 - i) * lineH),
+  );
+
+  // tanggal
+  font(500, 40);
+  spacing(0);
+  ctx.fillStyle = "rgba(255,255,255,.86)";
+  ctx.fillText(fmtDate(e.date), P, 968);
+
+  // angka hitung mundur
+  const p = cardParts(e);
+  const big = String(p.big);
+  font(800, big.length > 3 ? 240 : 320, "Bricolage Grotesque");
+  spacing(-8);
+  ctx.fillStyle = "#fff";
+  ctx.fillText(big, P, 1290);
+  const bw = ctx.measureText(big).width;
+  font(600, 60);
+  spacing(0);
+  ctx.fillText(p.label, P + bw + 30, 1290);
+  if (p.sub) {
+    font(600, 52);
+    ctx.fillStyle = SUN;
+    ctx.fillText(p.sub, P, 1372);
+  }
+
+  // progres
+  if (p.future) {
+    const t = new Date(e.date).getTime();
+    const f = Math.max(
+      0.03,
+      Math.min(1, (Date.now() - e.createdAt) / (t - e.createdAt)),
+    );
+    ctx.fillStyle = "rgba(255,255,255,.28)";
+    roundRect(ctx, P, 1430, W - P * 2, 20, 10);
+    ctx.fill();
+    ctx.fillStyle = SUN;
+    roundRect(ctx, P, 1430, (W - P * 2) * f, 20, 10);
+    ctx.fill();
+  }
+
+  // tautan
+  font(700, 46);
+  spacing(0);
+  const tw = ctx.measureText(APP_HOST).width;
+  const pw = tw + 112,
+    px = (W - pw) / 2;
+  ctx.fillStyle = "#fff";
+  roundRect(ctx, px, 1530, pw, 112, 56);
+  ctx.fill();
+  ctx.fillStyle = "#2B4BF2";
+  ctx.fillText(APP_HOST, px + 56, 1530 + 72);
+
+  const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  if (blob) return blob;
+  return (await fetch(c.toDataURL("image/png"))).blob();
+}
+
+const cardName = (e) =>
+  (e.title
+    .replace(/[^\w\- ]+/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .toLowerCase() || "acara") + "-acedyra.png";
+
+function fail(msg, err) {
+  console.error(msg, err);
+  const why = (err && (err.name || err.message)) || "tidak diketahui";
+  toast(`${msg} (${why})`, 6000);
+}
+
+async function saveCard(e) {
+  try {
+    toast("Menyiapkan kartu…");
+    download(await renderCard(e), cardName(e));
+    toast("Kartu tersimpan di unduhan");
+  } catch (err) {
+    fail("Gagal membuat kartu", err);
+  }
+}
+
+// Kartu yang sudah jadi disimpan sebentar, supaya tekan kedua langsung membuka menu bagikan.
+const cardCache = { sig: "", at: 0, blob: null, file: null };
+async function prepareCard(e) {
+  const m = mediaOf(e);
+  const sig = [
+    e.id,
+    e.title,
+    e.date,
+    e.note,
+    m ? m.size || (m.blob && m.blob.size) : 0,
+  ].join("|");
+  if (cardCache.sig === sig && Date.now() - cardCache.at < 120000)
+    return cardCache;
+  const blob = await renderCard(e);
+  Object.assign(cardCache, {
+    sig,
+    at: Date.now(),
+    blob,
+    file: new File([blob], cardName(e), { type: "image/png" }),
+  });
+  return cardCache;
+}
+
+async function shareCard(e) {
+  let card;
+  try {
+    toast("Menyiapkan kartu…");
+    card = await prepareCard(e);
+  } catch (err) {
+    return fail("Gagal membuat kartu", err);
+  }
+  const p = cardParts(e);
+  const text = `${e.title}: ${p.big} ${p.label}.\nHitung mundur acaramu di Acedyra: ${APP_URL}`;
+  const options = [
+    { title: e.title, text, url: APP_URL, files: [card.file] },
+    { title: e.title, text, files: [card.file] },
+  ];
+  const data = navigator.canShare && options.find((o) => navigator.canShare(o));
+  if (data) {
+    try {
+      await navigator.share(data);
+      return;
+    } catch (err) {
+      if (err.name === "AbortError") return;
+      if (err.name === "NotAllowedError") {
+        toast("Kartu sudah siap. Tekan Bagikan sekali lagi.", 5000);
+        return;
+      }
+      console.error("Menu bagikan gagal", err);
+    }
+  }
+  // Tanpa menu bagikan (misalnya komputer): simpan kartu dan salin tautan.
+  download(card.blob, card.file.name);
+  try {
+    await navigator.clipboard.writeText(APP_URL);
+  } catch {}
+  toast("Kartu tersimpan dan tautan disalin. Unggah ke story-mu.", 4000);
+}
+
+/* ---------- cadangan ---------- */
+const toDataURL = (b) =>
+  new Promise((r) => {
+    const f = new FileReader();
+    f.onload = () => r(f.result);
+    f.readAsDataURL(b);
+  });
+const packMedia = async (m) =>
+  m
+    ? {
+        ...m,
+        blob: await toDataURL(m.blob),
+        poster: m.poster ? await toDataURL(m.poster) : null,
+      }
+    : null;
+const unpackMedia = async (m) =>
+  m
+    ? {
+        ...m,
+        blob: await (await fetch(m.blob)).blob(),
+        poster: m.poster ? await (await fetch(m.poster)).blob() : null,
+      }
+    : null;
+
+$("#exp").onclick = async () => {
+  const all = [...events, ...trash];
+  if (!all.length) return toast("Belum ada data untuk dicadangkan");
+  toast("Menyiapkan cadangan…");
+  const out = [];
+  for (const e of all)
+    out.push({ ...e, photo: undefined, media: await packMedia(mediaOf(e)) });
+  download(
+    new Blob([JSON.stringify({ v: 2, events: out })], {
+      type: "application/json",
+    }),
+    "acedyra-cadangan.json",
+  );
+  toast("Cadangan diunduh");
+};
+$("#imp").addEventListener("change", async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    for (const e of data.events) {
+      const media = e.media
+        ? await unpackMedia(e.media)
+        : e.photo
+          ? { kind: "image", blob: await (await fetch(e.photo)).blob() }
+          : null;
+      const item = { ...e, media };
+      delete item.photo;
+      await dbPut(item);
+    }
+    await reload();
+    toast("Data dipulihkan");
+  } catch {
+    toast("File cadangan tidak valid");
+  }
+  ev.target.value = "";
+});
+
+/* ---------- latar belakang custom ---------- */
+let bgMedia = null,
+  bgUrl = null,
+  bgPrevUrl = null;
+async function loadBackground() {
+  try {
+    bgMedia = (await fileGet("bg")) || null;
+  } catch {
+    bgMedia = null;
+  }
+  applyBackground();
+}
+function applyBackground() {
+  const layer = $("#bgLayer");
+  const root = document.documentElement;
+  layer.innerHTML = "";
+  if (bgUrl) URL.revokeObjectURL(bgUrl);
+  bgUrl = null;
+  if (!bgMedia || !bgMedia.blob) {
+    delete root.dataset.hasbg;
+    return;
+  }
+  bgUrl = URL.createObjectURL(bgMedia.blob);
+  let el;
+  if (bgMedia.kind === "video") {
+    el = document.createElement("video");
+    el.src = bgUrl;
+    el.muted = true;
+    el.loop = true;
+    el.autoplay = true;
+    el.playsInline = true;
+    el.setAttribute("muted", "");
+    el.setAttribute("playsinline", "");
+  } else {
+    el = document.createElement("img");
+    el.src = bgUrl;
+    el.alt = "";
+  }
+  layer.append(el);
+  root.dataset.hasbg = "1";
+  try {
+    if (el.play) el.play().catch(() => {});
+  } catch {}
+}
+async function setBackground(getBlob, src) {
+  const st = $("#bgStatus");
+  st.textContent = "Memproses…";
+  try {
+    const m = await processMedia(await getBlob(), 1920);
+    if (src) m.src = src;
+    await filePut("bg", m);
+    bgMedia = m;
+    applyBackground();
+    renderBg();
+    renderMenuRows();
+    st.textContent = "Latar belakang diterapkan.";
+  } catch (err) {
+    const msg =
+      err && err.user ? err.message : "Latar belakang tidak bisa disimpan.";
+    st.textContent = msg;
+    toast(msg, 5500);
+  }
+}
+function renderBg() {
+  const prev = $("#bgPrev");
+  if (bgPrevUrl) URL.revokeObjectURL(bgPrevUrl);
+  bgPrevUrl = null;
+  prev.innerHTML = "";
+  prev.style.backgroundImage = "";
+  $("#bgLimits").textContent = "Syarat unggah: " + LIMITS_TEXT;
+  $("#bgClear").disabled = !bgMedia;
+  if (!bgMedia) {
+    prev.innerHTML = "<span>Belum ada latar custom</span>";
+    $("#bgInfo").textContent = "Memakai latar bawaan dari gaya yang dipilih.";
+    return;
+  }
+  bgPrevUrl = URL.createObjectURL(bgMedia.blob);
+  if (bgMedia.kind === "video") {
+    const v = document.createElement("video");
+    v.src = bgPrevUrl;
+    v.muted = true;
+    v.loop = true;
+    v.autoplay = true;
+    v.playsInline = true;
+    prev.append(v);
+    try {
+      v.play().catch(() => {});
+    } catch {}
+  } else prev.style.backgroundImage = `url(${bgPrevUrl})`;
+  $("#bgInfo").textContent = describeMedia(bgMedia);
+}
+$("#bgFile").addEventListener("change", async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  await setBackground(() => f);
+  ev.target.value = "";
+});
+$("#bgLinkGo").onclick = async () => {
+  const url = $("#bgLink").value.trim();
+  if (!url) return toast("Tempel link gambar, GIF, atau video dulu.");
+  $("#bgLinkGo").disabled = true;
+  await setBackground(() => fetchRemote(url), url);
+  $("#bgLinkGo").disabled = false;
+};
+$("#bgLink").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    $("#bgLinkGo").click();
+  }
+});
+$("#bgClear").onclick = async () => {
+  await fileDel("bg");
+  bgMedia = null;
+  applyBackground();
+  renderBg();
+  renderMenuRows();
+  $("#bgStatus").textContent = "Latar belakang dihapus.";
+};
+
+/* ---------- navigasi: bar, bola, vertikal, melingkar ---------- */
+const NAV_ICONS = {
+  main: '<circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 3h6" />',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" />',
+  add: '<path d="M12 6v12M6 12h12" />',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16" />',
+};
+const NAV = {
+  main: { label: "Acara" },
+  cal: { label: "Kalender" },
+  add: { label: "Tambah" },
+  menu: { label: "Menu" },
+};
+const NAV_STYLES = [
+  {
+    id: "bar",
+    name: "Bar bawah",
+    desc: "Bilah melayang di bawah layar (bawaan). Di komputer, tombolnya pindah ke navbar atas.",
+  },
+  {
+    id: "ball",
+    name: "Bola mengambang",
+    desc: "Bola yang bisa digeser ke mana saja. Ketuk untuk membuka tombol.",
+  },
+  {
+    id: "right",
+    name: "Vertikal kanan",
+    desc: "Bilah tombol tegak di sisi kanan layar.",
+  },
+  {
+    id: "left",
+    name: "Vertikal kiri",
+    desc: "Bilah tombol tegak di sisi kiri layar.",
+  },
+  {
+    id: "circular",
+    name: "Melingkar",
+    desc: "Tombol menyebar melingkar dari satu bola di bawah layar.",
+  },
+];
+const svg = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+let suppressClick = false;
+
+function renderNav() {
+  const nav = $("#nav");
+  const style = settings.navStyle;
+  nav.className = "nav";
+  nav.removeAttribute("style");
+  nav.dataset.layout = style;
+  const items = settings.navOrder
+    .map(
+      (id) =>
+        `<button type="button" class="tab ${id === "add" ? "add" : ""}" data-nav="${id}">${svg(NAV_ICONS[id])}<span>${NAV[id].label}</span></button>`,
+    )
+    .join("");
+  const toggle =
+    style === "ball" || style === "circular"
+      ? `<button type="button" class="nav-toggle" aria-label="Buka navigasi" aria-expanded="false">${svg('<path d="M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z" />')}</button>`
+      : "";
+  nav.innerHTML = `<div class="nav-items">${items}</div>${toggle}`;
+  if (style === "circular") {
+    const R = 104;
+    $$(".tab", nav).forEach((t, i) => {
+      const a = ((202.5 + i * 45) * Math.PI) / 180;
+      t.style.setProperty("--x", Math.round(R * Math.cos(a)) + "px");
+      t.style.setProperty("--y", Math.round(R * Math.sin(a)) + "px");
+    });
+  }
+  if (style === "ball") placeBall(nav);
+  const t = $(".nav-toggle", nav);
+  if (t)
+    t.addEventListener("click", () => {
+      if (suppressClick) return (suppressClick = false);
+      const open = nav.classList.toggle("open");
+      t.setAttribute("aria-expanded", open);
+    });
+  if (t && style === "ball") initBallDrag(t, nav);
+  nav.dataset.clock = clockText();
+  setTab(currentTab);
+}
+
+function placeBall(nav) {
+  const b = settings.ball || DEFAULTS.ball;
+  const H = window.innerHeight;
+  const y = Math.min(Math.max(b.y * H, 70), H - 150);
+  nav.style.top = y + "px";
+  nav.style.bottom = "auto";
+  nav.style.left = b.side === "left" ? "12px" : "auto";
+  nav.style.right = b.side === "right" ? "12px" : "auto";
+  nav.classList.toggle("left", b.side === "left");
+  nav.classList.toggle("right", b.side !== "left");
+  nav.classList.toggle("up", y > H / 2);
+  nav.classList.toggle("down", y <= H / 2);
+}
+function initBallDrag(toggle, nav) {
+  let sx, sy, ox, oy, moved, pid;
+  toggle.addEventListener("pointerdown", (e) => {
+    pid = e.pointerId;
+    try {
+      toggle.setPointerCapture(pid);
+    } catch {}
+    sx = e.clientX;
+    sy = e.clientY;
+    const r = nav.getBoundingClientRect();
+    ox = r.left;
+    oy = r.top;
+    moved = false;
+  });
+  toggle.addEventListener("pointermove", (e) => {
+    if (pid == null) return;
+    const dx = e.clientX - sx,
+      dy = e.clientY - sy;
+    if (!moved && Math.hypot(dx, dy) > 6) moved = true;
+    if (moved) {
+      nav.classList.remove("open");
+      nav.style.left = ox + dx + "px";
+      nav.style.top = oy + dy + "px";
+      nav.style.right = "auto";
+    }
+  });
+  const end = () => {
+    if (pid == null) return;
+    pid = null;
+    if (!moved) return;
+    const r = nav.getBoundingClientRect();
+    settings.ball = {
+      side: r.left + r.width / 2 < innerWidth / 2 ? "left" : "right",
+      y: r.top / innerHeight,
+    };
+    saveSettings();
+    placeBall(nav);
+    suppressClick = true;
+    setTimeout(() => (suppressClick = false), 50);
+  };
+  toggle.addEventListener("pointerup", end);
+  toggle.addEventListener("pointercancel", end);
+}
+window.addEventListener(
+  "resize",
+  () => settings.navStyle === "ball" && placeBall($("#nav")),
+);
+
+let currentTab = "main";
+function setTab(id) {
+  currentTab = id;
+  $$("#nav [data-nav]").forEach((t) =>
+    t.classList.toggle("active", t.dataset.nav === id),
+  );
+}
+$("#nav").addEventListener("click", (ev) => {
+  const b = ev.target.closest("#nav [data-nav]");
+  if (!b) return;
+  const id = b.dataset.nav;
+  $("#nav").classList.remove("open");
+  if (id === "main" || id === "cal") {
+    setTab(id);
+    $("#" + id).scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (id === "add") openForm();
+  else if (id === "menu") openMenu();
+});
+document.addEventListener("click", (ev) => {
+  const nav = $("#nav");
+  if (nav.classList.contains("open") && !ev.target.closest("#nav"))
+    nav.classList.remove("open");
+});
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver(
+    (en) => en.forEach((x) => x.isIntersecting && setTab(x.target.id)),
+    {
+      rootMargin: "-45% 0px -45% 0px",
+    },
+  );
+  io.observe($("#main"));
+  io.observe($("#cal"));
+}
+
+/* ---------- menu layar penuh ---------- */
+const MENU_ICONS = {
+  look: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.2-1.6-.4-1 .2-2.4 1.6-2.4H17a4 4 0 0 0 4-4c0-5-4-10-9-10z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10.5" cy="7" r="1" /><circle cx="15" cy="7.5" r="1" />',
+  bg: '<rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-8 9" />',
+  layout:
+    '<rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" />',
+  notif:
+    '<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9zM10 19a2 2 0 0 0 4 0" />',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />',
+  data: '<path d="M12 3v12M7 10l5 5 5-5M4 19h16" />',
+  install:
+    '<rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" />',
+  check: '<path d="M5 12l4 4 10-10" />',
+  info: '<circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" />',
+  log: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />',
+};
+const SCREEN_TITLES = {
+  root: "Menu",
+  look: "Gaya & tampilan",
+  bg: "Latar belakang",
+  layout: "Tata letak tombol",
+  notif: "Notifikasi pengingat",
+  trash: "Sampah",
+  data: "Cadangkan & pulihkan",
+  check: "Cek kesiapan aplikasi",
+  info: "Info",
+  log: "Perubahan log",
+};
+const isStandalone =
+  matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+let appVersion = APP_FALLBACK_VERSION;
+
+function renderMenuRows() {
+  const st = STYLES.find((s) => s.id === settings.style) || STYLES[0];
+  const modeName = {
+    light: "Siang",
+    dark: "Malam",
+    system: "Ikuti perangkat",
+    time: "Sesuai waktu",
+  }[settings.mode];
+  const navName = NAV_STYLES.find((s) => s.id === settings.navStyle).name;
+  const notif = {
+    unsupported: "Tidak didukung browser ini",
+    denied: "Diblokir",
+    default: "Belum aktif",
+    granted: "Aktif",
+  }[notifState()];
+  const rows = [
+    { id: "look", title: "Gaya & tampilan", sub: `${st.name} · ${modeName}` },
+    {
+      id: "bg",
+      title: "Latar belakang",
+      sub: bgMedia ? "Custom aktif" : "Bawaan gaya",
+    },
+    { id: "layout", title: "Tata letak tombol", sub: navName },
+    { id: "notif", title: "Notifikasi pengingat", sub: notif },
+    {
+      id: "trash",
+      title: "Sampah",
+      sub: `${trash.length ? trash.length + " acara · " : "Kosong · "}hilang setelah ${settings.trashDays} hari`,
+      badge: trash.length,
+    },
+    {
+      id: "data",
+      title: "Cadangkan & pulihkan",
+      sub: "Simpan semua acara ke satu file",
+    },
+    {
+      id: "install",
+      title: "Pasang aplikasi",
+      sub: "Pakai seperti aplikasi biasa",
+      hide: isStandalone,
+    },
+    {
+      id: "check",
+      title: "Cek kesiapan aplikasi",
+      sub: "Manifest, ikon, font, mode offline",
+    },
+    {
+      id: "info",
+      title: "Info",
+      sub: "Kegunaan, cara pakai, keamanan, inspirasi",
+    },
+    {
+      id: "log",
+      title: "Perubahan log",
+      sub: `Dari V1.0.0 sampai ${appVersion}`,
+    },
+  ];
+  $("#menuRows").innerHTML = rows
+    .filter((r) => !r.hide)
+    .map(
+      (r) =>
+        `<button type="button" class="mrow" data-go="${r.id}"><span class="mi">${svg(MENU_ICONS[r.id])}</span><span class="mt">${r.title}<small>${esc(r.sub)}</small></span>${r.badge ? `<span class="badge">${r.badge}</span>` : ""}<span class="chev">›</span></button>`,
+    )
+    .join("");
+}
+
+let menuOpen = false,
+  menuNow = "root";
+function showScreen(name) {
+  menuNow = name;
+  $$(".mscreen").forEach((s) => (s.hidden = s.dataset.screen !== name));
+  $("#menuTitle").textContent = SCREEN_TITLES[name];
+  $(".screen-body").scrollTop = 0;
+  const f = {
+    look: renderLook,
+    bg: renderBg,
+    layout: renderLayoutScreen,
+    notif: updateNotifRow,
+    trash: renderTrash,
+    check: runCheck,
+    info: renderInfo,
+    log: renderLog,
+    root: renderMenuRows,
+  }[name];
+  if (f) f();
+}
+function openMenu(screen = "root") {
+  if (!menuOpen) {
+    history.pushState({ acedyraMenu: 1 }, "");
+    menuOpen = true;
+    $("#menuScreen").hidden = false;
+    document.body.classList.add("noscroll");
+  }
+  showScreen(screen);
+}
+function closeMenu(viaPop) {
+  if (!menuOpen) return;
+  menuOpen = false;
+  $("#menuScreen").hidden = true;
+  document.body.classList.remove("noscroll");
+  if (!viaPop) history.back();
+}
+window.addEventListener("popstate", () => {
+  if (menuOpen) closeMenu(true);
+});
+$("#menuBack").onclick = () =>
+  menuNow === "root" ? closeMenu() : showScreen("root");
+$("#menuClose").onclick = () => closeMenu();
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && menuOpen && !dlg.open) $("#menuBack").click();
+});
+$("#menuRows").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-go]");
+  if (!b) return;
+  if (b.dataset.go === "install") doInstall();
+  else showScreen(b.dataset.go);
+});
+
+/* --- layar: gaya & tampilan --- */
+function renderLook() {
+  $("#styleGrid").innerHTML = STYLES.map(
+    (s) =>
+      `<button type="button" class="style-card ${s.id === settings.style ? "on" : ""}" data-style="${s.id}" aria-pressed="${s.id === settings.style}"><span class="swatch">${s.swatch.map((c) => `<i style="background:${c}"></i>`).join("")}</span><b>${s.name}</b><small>${s.desc}</small></button>`,
+  ).join("");
+  $$("#modeSeg button").forEach((b) => {
+    b.classList.add("chip");
+    b.classList.toggle("on", b.dataset.mode === settings.mode);
+    b.setAttribute("aria-checked", b.dataset.mode === settings.mode);
+  });
+  $("#modeHint").textContent = {
+    light: "Selalu memakai tampilan siang.",
+    dark: "Selalu memakai tampilan malam.",
+    system: "Mengikuti pengaturan siang atau malam di perangkatmu.",
+    time: "Siang pukul 06.00 sampai 17.59, malam di luar itu. Warna bar status browser ikut menyesuaikan.",
+  }[settings.mode];
+  $("#blurPanel").value = settings.panelBlur;
+  $("#blurBg").value = settings.bgBlur;
+  $("#blurPanelOut").textContent = settings.panelBlur + " px";
+  $("#blurBgOut").textContent = settings.bgBlur + " px";
+}
+$("#styleGrid").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-style]");
+  if (!b) return;
+  settings.style = b.dataset.style;
+  saveSettings();
+  applyTheme();
+  renderLook();
+});
+$("#modeSeg").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-mode]");
+  if (!b) return;
+  settings.mode = b.dataset.mode;
+  saveSettings();
+  applyTheme();
+  renderLook();
+});
+for (const [id, key, out] of [
+  ["#blurPanel", "panelBlur", "#blurPanelOut"],
+  ["#blurBg", "bgBlur", "#blurBgOut"],
+])
+  $(id).addEventListener("input", (ev) => {
+    settings[key] = +ev.target.value;
+    $(out).textContent = settings[key] + " px";
+    saveSettings();
+    applyTheme();
+  });
+$("#blurReset").onclick = () => {
+  settings.panelBlur = DEFAULTS.panelBlur;
+  settings.bgBlur = DEFAULTS.bgBlur;
+  saveSettings();
+  applyTheme();
+  renderLook();
+};
+
+/* --- layar: tata letak tombol --- */
+function renderLayoutScreen() {
+  $("#navStyles").innerHTML = NAV_STYLES.map(
+    (s) =>
+      `<button type="button" class="opt ${s.id === settings.navStyle ? "on" : ""}" data-navstyle="${s.id}">${s.name}<small>${s.desc}</small></button>`,
+  ).join("");
+  $("#orderList").innerHTML = settings.navOrder
+    .map(
+      (id, i) =>
+        `<li><span>${NAV[id].label}</span><button type="button" data-move="${i}:-1" ${i === 0 ? "disabled" : ""} aria-label="Naikkan ${NAV[id].label}">↑</button><button type="button" data-move="${i}:1" ${i === 3 ? "disabled" : ""} aria-label="Turunkan ${NAV[id].label}">↓</button></li>`,
+    )
+    .join("");
+}
+function layoutChanged() {
+  saveSettings();
+  applyTheme();
+  renderNav();
+  renderLayoutScreen();
+  renderMenuRows();
+}
+$("#navStyles").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-navstyle]");
+  if (!b) return;
+  settings.navStyle = b.dataset.navstyle;
+  layoutChanged();
+});
+$("#orderList").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-move]");
+  if (!b) return;
+  const [i, d] = b.dataset.move.split(":").map(Number);
+  const o = settings.navOrder;
+  [o[i], o[i + d]] = [o[i + d], o[i]];
+  layoutChanged();
+});
+$("#navReset").onclick = () => {
+  settings.navStyle = DEFAULTS.navStyle;
+  settings.navOrder = [...DEFAULTS.navOrder];
+  settings.ball = { ...DEFAULTS.ball };
+  layoutChanged();
+};
+
+/* --- layar: info dan perubahan log --- */
+function renderInfo() {
+  $("#infoBody").innerHTML = INFO.map((s) => {
+    const list = s.steps
+      ? `<${s.title === "Cara menggunakan" ? "ol" : "ul"}>${s.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</${s.title === "Cara menggunakan" ? "ol" : "ul"}>`
+      : "";
+    return `<div class="info-card"><h3>${esc(s.title)}</h3>${(s.body || []).map((p) => `<p>${esc(p)}</p>`).join("")}${list}</div>`;
+  }).join("");
+}
+function renderLog() {
+  $("#logBody").innerHTML = CHANGELOG.map(
+    (c, i) =>
+      `<div class="log-item"><h3><span class="v">V${c.v}</span>${esc(c.title)}${i === 0 ? " <small>(terbaru)</small>" : ""}</h3><ul>${c.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`,
+  ).join("");
+}
+
+/* --- layar: cek kesiapan --- */
+async function runCheck() {
+  const list = $("#chk");
+  list.innerHTML = "<li>Memeriksa…</li>";
+  const found = async (u) => {
+    try {
+      return (await fetch(u, { cache: "no-store" })).ok;
+    } catch {
+      return false;
+    }
+  };
+  const reg =
+    "serviceWorker" in navigator
+      ? await navigator.serviceWorker.getRegistration().catch(() => null)
+      : null;
+  const rows = [
+    [
+      location.protocol === "https:" || location.hostname === "localhost",
+      "Alamat aman (HTTPS)",
+    ],
+    [await found("manifest.webmanifest"), "Manifest"],
+    [await found("icons/icon-192.png"), "Ikon 192"],
+    [await found("icons/icon-512.png"), "Ikon 512"],
+    [await found("icons/icon-maskable-512.png"), "Ikon maskable"],
+    [await found("css/styles.css"), "CSS struktur"],
+    [await found("css/themes.css"), "CSS gaya"],
+    [await found("js/app.js"), "JavaScript"],
+    [await found("fonts/figtree-latin-wght-normal.woff2"), "Font Figtree"],
+    [
+      await found("fonts/bricolage-grotesque-latin-wght-normal.woff2"),
+      "Font Bricolage",
+    ],
+    [
+      await found("fonts/unbounded-latin-wght-normal.woff2"),
+      "Font judul Unbounded",
+    ],
+    [!!(reg && reg.active), "Service worker aktif (siap offline)"],
+  ];
+  list.innerHTML =
+    rows
+      .map(
+        ([ok, label]) =>
+          `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${label}</li>`,
+      )
+      .join("") +
+    (rows.every((r) => r[0])
+      ? "<li>Semuanya siap.</li>"
+      : "<li>Yang bertanda ✗ belum terunggah ke Vercel. Deploy ulang dari folder yang lengkap.</li>");
+}
+$("#chkAgain").onclick = runCheck;
+
+/* ---------- versi: mengikuti service worker (sw.js v7 menjadi V7.0.0) ---------- */
+async function loadVersion() {
+  try {
+    const txt = await (await fetch("sw.js", { cache: "no-cache" })).text();
+    const m = txt.match(/VERSION\s*=\s*["'][^"']*?-v(\d+)["']/);
+    if (m) appVersion = `V${m[1]}.0.0`;
+  } catch {}
+  $("#ver").textContent = appVersion;
+  renderMenuRows();
+}
+
+/* ---------- PWA ---------- */
+let installEvent = null;
+window.addEventListener("beforeinstallprompt", (ev) => {
+  ev.preventDefault();
+  installEvent = ev;
+});
+async function doInstall() {
+  if (!installEvent) {
+    toast(
+      "Buka menu browser (⋮ atau Bagikan), lalu pilih Instal aplikasi atau Tambahkan ke Layar Utama.",
+      7000,
+    );
+    return;
+  }
+  installEvent.prompt();
+  await installEvent.userChoice;
+  installEvent = null;
+}
+window.addEventListener("appinstalled", renderMenuRows);
+window.addEventListener("offline", () =>
+  toast("Mode offline. Data tetap tersimpan."),
+);
+window.addEventListener("online", () => toast("Kembali online"));
+if (
+  "serviceWorker" in navigator &&
+  (location.protocol === "https:" || location.hostname === "localhost")
+) {
+  window.addEventListener("load", () =>
+    navigator.serviceWorker
+      .register("sw.js")
+      .catch((err) => console.error("Service worker gagal", err)),
+  );
+}
+
+function handleShortcut() {
+  if (new URLSearchParams(location.search).get("aksi") === "tambah") {
+    history.replaceState(null, "", location.pathname);
+    openForm();
+  }
+}
+
+/* ---------- mulai ---------- */
+applyTheme();
+renderNav();
+renderMenuRows();
+loadVersion();
+setInterval(tick, 1000);
+openDB()
+  .then(async (d) => {
+    db = d;
+    await loadBackground();
+    await reload();
+    await purgeTrash();
+    handleShortcut();
+  })
+  .catch(() => {
+    $("#main").innerHTML =
+      '<div class="empty"><h2>Penyimpanan tidak tersedia</h2><p>Buka lewat https atau http://localhost, dan bukan dari mode privat.</p></div>';
+  });

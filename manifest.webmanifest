@@ -1,14 +1,14 @@
 {
   "id": "./",
-  "name": "Menanti — Hitung Mundur Acara",
-  "short_name": "Menanti",
-  "description": "Hitung mundur acara dan kenangan, lengkap dengan foto. Bisa dipakai tanpa internet.",
+  "name": "Acedyra — Hitung Mundur Acara",
+  "short_name": "Acedyra",
+  "description": "Hitung mundur acara dan kenangan dengan foto, GIF, dan video. Delapan gaya tampilan, pengingat, dan bisa dipakai tanpa internet.",
   "lang": "id",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "background_color": "#2B4BF2",
   "theme_color": "#2B4BF2",
   "categories": ["lifestyle", "productivity"],
@@ -92,7 +92,12 @@
       "name": "Tambah acara",
       "short_name": "Tambah",
       "url": "./?aksi=tambah",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
