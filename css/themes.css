@@ -280,6 +280,9 @@ html[data-style="glass"] .order li::after,
 html[data-style="glass"] .chk::after,
 html[data-style="glass"] dialog::after,
 html[data-style="glass"] .bg-prev::after,
+html[data-style="glass"] .clock::after,
+html[data-style="glass"] .upd-box::after,
+html[data-style="glass"] details.howto::after,
 html[data-style="glass"] .nav[data-layout="bar"]::after,
 html[data-style="glass"] .nav[data-layout="left"]::after,
 html[data-style="glass"] .nav[data-layout="right"]::after {
@@ -638,6 +641,9 @@ html[data-style="cookies"] .order li,
 html[data-style="cookies"] .chk,
 html[data-style="cookies"] dialog,
 html[data-style="cookies"] .bg-prev,
+html[data-style="cookies"] .clock,
+html[data-style="cookies"] .upd-box,
+html[data-style="cookies"] details.howto,
 html[data-style="cookies"] .nav[data-layout="bar"],
 html[data-style="cookies"] .nav[data-layout="left"],
 html[data-style="cookies"] .nav[data-layout="right"] {
@@ -1341,6 +1347,9 @@ html[data-style="cyberpunk"] .order li,
 html[data-style="cyberpunk"] .chk,
 html[data-style="cyberpunk"] dialog,
 html[data-style="cyberpunk"] .bg-prev,
+html[data-style="cyberpunk"] .clock,
+html[data-style="cyberpunk"] .upd-box,
+html[data-style="cyberpunk"] details.howto,
 html[data-style="cyberpunk"] .nav[data-layout="bar"] {
   clip-path: polygon(
     0 0,
@@ -1597,6 +1606,7 @@ html[data-style="win95"] .opt.on {
 html[data-style="win95"] .card::before,
 html[data-style="win95"] .hero-body::before,
 html[data-style="win95"] .cal::before,
+html[data-style="win95"] .clock::before,
 html[data-style="win95"] .empty::before,
 html[data-style="win95"] dialog::before {
   display: block;
@@ -1622,6 +1632,10 @@ html[data-style="win95"] .hero-body::before {
 html[data-style="win95"] .cal::before {
   content: "Kalender";
   margin: -16px -16px 12px;
+}
+html[data-style="win95"] .clock::before {
+  content: "Jam";
+  margin: -16px -18px 10px;
 }
 html[data-style="win95"] .empty::before {
   content: "Acedyra";

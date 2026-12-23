@@ -1,7 +1,7 @@
 /* Data statis Acedyra: gaya, batas unggah, palet gradien, info, dan perubahan log. */
 
 const APP_NAME = "Acedyra";
-const APP_FALLBACK_VERSION = "V7.0.0";
+const APP_FALLBACK_VERSION = "V7.1.1";
 
 /* Gaya tampilan. themeColor = warna bar status browser untuk mode siang / malam. */
 const STYLES = [
@@ -78,6 +78,21 @@ const LIMITS_TEXT =
   `GIF maksimal ${LIMITS.gifMB} MB dan ${LIMITS.gifSec} detik. ` +
   `Video MP4 atau WebM maksimal ${LIMITS.videoMB} MB dan ${LIMITS.videoSec} detik.`;
 
+/* Nada notifikasi bawaan. Dibuat langsung oleh browser (tanpa file), jadi ringan dan jalan offline. */
+const SOUNDS = [
+  { id: "lonceng", name: "Lonceng", desc: "Dentang lembut yang menggema." },
+  { id: "chime", name: "Chime", desc: "Tiga nada naik yang ceria." },
+  { id: "ping", name: "Ping", desc: "Satu bunyi pendek dan jernih." },
+  { id: "pelan", name: "Pelan", desc: "Dua nada halus, tidak mengagetkan." },
+  { id: "tetes", name: "Tetes air", desc: "Bunyi tetesan yang menurun." },
+  {
+    id: "alarm",
+    name: "Alarm",
+    desc: "Tiga bunyi tegas supaya tidak terlewat.",
+  },
+];
+const SOUND_LIMITS = { mb: 2, sec: 15 };
+
 /* Palet gradien untuk kartu tanpa foto: [warna 1, warna 2, warna 3]. */
 const GRADIENTS = [
   ["#FF9A8B", "#FF6A88", "#FFC3A0"],
@@ -118,7 +133,7 @@ const INFO = [
     title: "Cara menggunakan",
     steps: [
       "Ketuk Tambah, isi nama acara, tanggal, dan jam.",
-      "Tambahkan foto, GIF, atau video dari galeri atau dari link. Medianya tersimpan di perangkat, jadi tetap tampil saat offline.",
+      "Tambahkan foto, GIF, atau video dari galeri atau dari link (YouTube, Google, X, Instagram, TikTok, Facebook, Reddit, Pinterest, dan lainnya). Medianya tersimpan di perangkat, jadi tetap tampil saat offline.",
       "Pilih pengingat (5 menit, 1 jam, 1 hari, atau custom) lalu simpan.",
       "Ketuk Bagikan di acara untuk membuat kartu story beserta tautan aplikasi, atau Unduh kartu untuk menyimpannya.",
       "Buka Menu untuk mengganti gaya, mode siang atau malam, latar belakang, dan tata letak tombol.",
@@ -133,10 +148,11 @@ const INFO = [
     ],
     steps: [
       "Kalau data browser dihapus atau aplikasi dilepas, acaramu ikut hilang. Cadangkan lewat Menu, Data.",
-      "Foto dari link diunduh langsung oleh browser. Kalau situs asalnya memblokir, hanya alamat gambar itu yang diteruskan lewat layanan proxy gambar publik (wsrv.nl).",
+      "Link yang kamu tempel diteruskan ke server Acedyra di Vercel untuk diambil gambarnya atau videonya, lalu langsung dikirim kembali ke perangkatmu. Aplikasi tidak menyimpan link itu. Kalau server tidak tersedia, browser mencoba langsung atau lewat layanan proxy gambar publik (wsrv.nl).",
+      "Notifikasi saat aplikasi tertutup memakai server push yang kamu siapkan sendiri (Upstash QStash). Server itu menerima alamat langganan notifikasi perangkatmu, judul acara, dan waktu pengingat. Fitur ini opsional.",
       "Jangan menaruh data rahasia di nama atau catatan acara, karena bisa terlihat di layar, notifikasi, dan kartu yang dibagikan.",
       "Latar atau foto berupa video dan GIF lebih boros baterai dan kuota penyimpanan.",
-      "Notifikasi bersifat opsional. Pengingat yang pasti berbunyi saat aplikasi tertutup adalah lewat kalender HP (.ics).",
+      "Notifikasi bersifat opsional. Tanpa server push, pengingat yang pasti berbunyi saat aplikasi tertutup adalah lewat kalender HP (.ics).",
     ],
   },
   {
@@ -155,10 +171,33 @@ const INFO = [
 
 const CHANGELOG = [
   {
+    v: "7.1.1",
+    title: "Panduan notifikasi untuk HP",
+    items: [
+      "Halaman vapid.html untuk membuat kunci notifikasi langsung dari browser HP, tanpa komputer.",
+      "Panduan langkah demi langkah yang bisa diikuti seluruhnya dari HP: PANDUAN-NOTIFIKASI-HP.md.",
+      "Perbaikan: membuka halaman lain di situs (misalnya vapid.html) tidak lagi menimpa salinan offline halaman utama.",
+    ],
+  },
+  {
+    v: "7.1.0",
+    title: "Perbaikan dan penambahan",
+    items: [
+      "Perbaikan tampilan: formulir tidak lagi bocor keluar dari kotaknya, teks dan ikon di Neo-Brutalism malam terbaca, dan header kalender tidak terpotong pada bilah vertikal.",
+      "Tombol Acara kini hanya menampilkan acara. Tombol Kalender hanya menampilkan kalender, dengan jam dan milidetik kecil di atasnya.",
+      "Link media bisa dari YouTube, Google, X atau Twitter, Instagram, TikTok, Facebook, Reddit, Pinterest, dan situs lain. Hasilnya bergantung pada kebijakan tiap situs, dan untuk video yang tidak bisa diunduh dipakai gambar sampulnya.",
+      "Perbaikan: link tidak lagi muncul dua kali saat membagikan kartu.",
+      "Pilihan suara notifikasi: 6 nada bawaan, senyap, bawaan perangkat, atau file audio dari perangkat.",
+      "Menu Update aplikasi: ketuk, tunggu unduhan selesai, dan aplikasi memperbarui diri otomatis.",
+      "Notifikasi saat aplikasi tertutup lewat Web Push. Perlu menyiapkan server sekali (lihat PANDUAN-NOTIFIKASI-HP.md).",
+      "Penomoran versi tiga angka: V1.0.0 untuk perubahan besar, angka tengah untuk penambahan atau perbaikan kecil, angka akhir untuk bug atau perubahan sangat kecil.",
+    ],
+  },
+  {
     v: "7.0.0",
     title: "Acedyra",
     items: [
-      "Nama aplikasi dari Menanti menjadi Acedyra, dengan huruf judul khusus.",
+      "Nama aplikasi menjadi Acedyra, dengan huruf judul khusus.",
       "8 gaya tampilan: Liquid Glass, Neon, Cookies, Neumorphism, Claymorphism, Neo-Brutalism, Cyberpunk Glitch, dan Windows 95.",
       "Mode layar: siang, malam, ikuti perangkat, atau sesuai waktu. Warna bar status ikut menyesuaikan.",
       "Blur panel dan blur latar yang bisa diatur, serta latar belakang custom dari galeri atau link (foto, GIF, video) yang tersimpan offline.",

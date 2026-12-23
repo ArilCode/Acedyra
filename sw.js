@@ -1,5 +1,6 @@
-// Naikkan angka versi setiap kali file aplikasi diubah.
-const VERSION = "acedyra-v7";
+// Versi tiga angka. Angka pertama: perubahan besar. Kedua: penambahan atau perbaikan kecil. Ketiga: bug atau perubahan sangat kecil.
+// Tampilan versi di aplikasi dibaca dari baris ini, jadi naikkan angkanya setiap kali file aplikasi berubah.
+const VERSION = "acedyra-v7.1.1";
 
 const SHELL = [
   "./",
@@ -28,12 +29,26 @@ const SHELL = [
 ];
 
 // Satu file yang gagal diunduh tidak boleh membatalkan pemasangan service worker.
+// Kemajuan unduhan dikirim ke halaman supaya menu Update aplikasi bisa menampilkan progres.
+const tell = (msg) =>
+  self.clients
+    .matchAll({ includeUncontrolled: true, type: "window" })
+    .then((list) => list.forEach((c) => c.postMessage(msg)));
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(VERSION)
-      .then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url))))
-      .then(() => self.skipWaiting()),
+    (async () => {
+      const cache = await caches.open(VERSION);
+      let done = 0;
+      for (const url of SHELL) {
+        try {
+          await cache.add(new Request(url, { cache: "reload" }));
+        } catch {}
+        done++;
+        tell({ type: "sw-progress", done, total: SHELL.length });
+      }
+      await self.skipWaiting();
+    })(),
   );
 });
 
@@ -53,10 +68,17 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
-  if (new URL(request.url).origin !== location.origin) return;
+  const url = new URL(request.url);
+  if (url.origin !== location.origin) return;
+  // API server dan pengecekan versi tidak boleh lewat cache
+  if (url.pathname.includes("/api/") || url.searchParams.has("nocache")) return;
 
   // Halaman: coba online dulu supaya selalu versi terbaru, lalu cadangan dari cache.
   if (request.mode === "navigate") {
+    // Hanya halaman utama yang diurus di sini. Halaman lain (misalnya vapid.html) lewat jaringan biasa,
+    // supaya tidak menimpa salinan offline halaman utama.
+    if (!url.pathname.endsWith("/") && !url.pathname.endsWith("/index.html"))
+      return;
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -155,4 +177,24 @@ async function runReminders() {
 self.addEventListener("periodicsync", (event) => {
   if (event.tag === "acedyra-reminders")
     event.waitUntil(runReminders().catch(() => {}));
+});
+
+// ---------- notifikasi dari server (Web Push) ----------
+self.addEventListener("push", (event) => {
+  let d = {};
+  try {
+    d = event.data ? event.data.json() : {};
+  } catch {
+    d = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(d.title || "Acedyra", {
+      body: d.body || "",
+      icon: "icons/icon-192.png",
+      badge: "icons/icon-monochrome-512.png",
+      tag: d.tag || "acedyra-push",
+      lang: "id",
+      data: { url: "./" },
+    }),
+  );
 });

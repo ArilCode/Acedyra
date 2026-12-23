@@ -1,0 +1,13 @@
+{
+  "name": "acedyra",
+  "version": "7.1.1",
+  "private": true,
+  "description": "Acedyra: hitung mundur acara. File di folder api/ berjalan sebagai Vercel Functions.",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "undici": "^6.19.0",
+    "web-push": "^3.6.7"
+  }
+}

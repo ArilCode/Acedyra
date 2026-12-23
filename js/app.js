@@ -81,6 +81,8 @@ const DEFAULTS = {
   navStyle: "bar",
   navOrder: ["main", "cal", "add", "menu"],
   trashDays: 7,
+  sound: { mode: "device", id: "lonceng" },
+  push: false,
   ball: { side: "right", y: 0.62 },
 };
 function loadSettings() {
@@ -174,7 +176,8 @@ function download(blob, name) {
 }
 
 /* ---------- media: foto, GIF, video (acara dan latar belakang) ---------- */
-const bad = (msg) => Object.assign(new Error(msg), { user: true });
+const bad = (msg, extra) =>
+  Object.assign(new Error(msg), { user: true }, extra);
 
 // Mengenali jenis file dari isinya, bukan dari nama atau Content-Type yang kadang salah.
 async function sniff(blob) {
@@ -267,7 +270,27 @@ function probeVideo(blob) {
           "Video tidak bisa diputar di browser ini. Gunakan MP4 (H.264) atau WebM.",
         ),
       );
-    v.onloadedmetadata = () => {
+    v.onloadedmetadata = async () => {
+      // webm hasil rekaman browser sering tanpa durasi (Infinity). Lompat ke akhir supaya browser menghitungnya.
+      if (!isFinite(v.duration)) {
+        await new Promise((res) => {
+          const t = setTimeout(res, 4000);
+          v.ondurationchange = () => {
+            if (isFinite(v.duration)) {
+              clearTimeout(t);
+              res();
+            }
+          };
+          v.currentTime = 1e101;
+        });
+        v.ondurationchange = null;
+        if (!isFinite(v.duration))
+          return finish(
+            reject,
+            bad("Lama video tidak terbaca. Coba file lain."),
+          );
+        v.currentTime = 0;
+      }
       const info = { w: v.videoWidth, h: v.videoHeight, dur: v.duration };
       const grab = async () => {
         try {
@@ -364,12 +387,14 @@ async function processMedia(blob, maxDim = 1600) {
   if (orig > LIMITS.videoMB * MB)
     throw bad(
       `Video terlalu besar (${fmtBytes(orig)}). Maksimal ${LIMITS.videoMB} MB.`,
+      { thumb: true },
     );
   const v = await probeVideo(blob);
   checkDims(v.w, v.h);
   if (v.dur > LIMITS.videoSec + 0.5)
     throw bad(
       `Video terlalu panjang (${fmtDur(v.dur)}). Maksimal ${LIMITS.videoSec} detik.`,
+      { thumb: true },
     );
   return {
     kind,
@@ -396,46 +421,74 @@ function describeMedia(m) {
 }
 
 /* Mengunduh media dari link supaya tersimpan offline. Bila situs asal tidak mengizinkan, coba lewat proxy gambar publik. */
-async function fetchRemote(url) {
+async function fetchRemote(url, mode = "auto") {
   url = url.trim();
   if (!/^https?:\/\//i.test(url))
     throw bad("Link harus diawali http:// atau https://");
   if (navigator.onLine === false)
     throw bad("Kamu sedang offline. Link perlu internet untuk diunduh.");
+  const maxBytes = LIMITS.videoMB * MB + MB;
+  const grab = async (u, opts = {}) => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 40000);
+    try {
+      return await fetch(u, {
+        credentials: "omit",
+        signal: ctl.signal,
+        ...opts,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const readBlob = async (res) => {
+    const len = +res.headers.get("content-length");
+    if (len > maxBytes)
+      throw bad(`File di link terlalu besar (${fmtBytes(len)}).`);
+    const blob = await res.blob();
+    if (blob.size > maxBytes)
+      throw bad(`File di link terlalu besar (${fmtBytes(blob.size)}).`);
+    return blob;
+  };
+  // 1. server Acedyra (api/media): paham YouTube, X, TikTok, Instagram, Facebook, Reddit, Pinterest, Google, dan halaman biasa
+  let serverMsg = "";
+  try {
+    const res = await grab(
+      `api/media?mode=${mode}&url=${encodeURIComponent(url)}`,
+    );
+    if (res.ok) {
+      const note = decodeURIComponent(res.headers.get("x-acedyra-note") || "");
+      return { blob: await readBlob(res), note };
+    }
+    if (res.status !== 404) {
+      const j = await res.json().catch(() => null);
+      serverMsg = (j && j.error) || "";
+    }
+  } catch (e) {
+    if (e.user) throw e;
+  }
+  if (mode === "image")
+    throw bad(serverMsg || "Gambar sampul tidak bisa diambil dari link ini.");
+  // 2. langsung dari browser, lalu 3. lewat proxy gambar publik
   const isVideo = /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url);
   const tries = [url];
   if (!isVideo)
     tries.push(
       `https://wsrv.nl/?url=${encodeURIComponent(url)}${/\.gif(\?|#|$)/i.test(url) ? "&n=-1" : ""}`,
     );
-  const maxBytes = LIMITS.videoMB * MB + MB;
   for (const u of tries) {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 30000);
     try {
-      const res = await fetch(u, {
-        mode: "cors",
-        credentials: "omit",
-        signal: ctl.signal,
-      });
-      if (!res.ok) continue;
-      const len = +res.headers.get("content-length");
-      if (len > maxBytes)
-        throw bad(`File di link terlalu besar (${fmtBytes(len)}).`);
-      const blob = await res.blob();
-      if (blob.size > maxBytes)
-        throw bad(`File di link terlalu besar (${fmtBytes(blob.size)}).`);
-      return blob;
+      const res = await grab(u, { mode: "cors" });
+      if (res.ok) return { blob: await readBlob(res), note: "" };
     } catch (e) {
       if (e.user) throw e;
-    } finally {
-      clearTimeout(timer);
     }
   }
   throw bad(
-    isVideo
-      ? "Video dari link ini diblokir pemilik situs. Unduh videonya lalu pilih dari galeri."
-      : "Link ini tidak bisa diunduh (diblokir pemilik situs atau alamatnya salah). Unduh dulu lalu pilih dari galeri.",
+    serverMsg ||
+      (isVideo
+        ? "Video dari link ini diblokir pemilik situs. Unduh videonya lalu pilih dari galeri."
+        : "Link ini tidak bisa diunduh. Situsnya memblokir pengambilan otomatis atau butuh login. Unduh dulu lalu pilih dari galeri."),
   );
 }
 
@@ -729,14 +782,34 @@ function openForm(e, dateKey) {
   $("#fName").focus();
 }
 
-async function useMedia(getBlob, src) {
+const unwrap = (r) => (r && r.blob ? r : { blob: r, note: "" });
+// Mengambil lalu memeriksa media. Video dari link yang terlalu besar atau panjang diganti gambar sampulnya.
+async function prepareMedia(getter, src, maxDim) {
+  let got = unwrap(await getter());
+  try {
+    return { m: await processMedia(got.blob, maxDim), note: got.note || "" };
+  } catch (err) {
+    if (!(err.thumb && src)) throw err;
+    got = unwrap(await fetchRemote(src, "image"));
+    const m = await processMedia(got.blob, maxDim);
+    return {
+      m,
+      note:
+        (got.note ? got.note + " " : "") +
+        "Videonya terlalu besar atau panjang, jadi dipakai gambar sampulnya.",
+    };
+  }
+}
+
+async function useMedia(getter, src) {
   $("#mediaInfo").textContent = "Memproses…";
   try {
-    const m = await processMedia(await getBlob(), 1600);
+    const { m, note } = await prepareMedia(getter, src, 1600);
     if (src) m.src = src;
     mediaDraft = m;
     setPreview();
-    toast("Media siap disimpan.");
+    if (note) $("#mediaInfo").textContent += " " + note;
+    toast(note || "Media siap disimpan.", note ? 6500 : 2400);
   } catch (err) {
     const msg =
       err && err.user
@@ -798,6 +871,7 @@ $("#form").addEventListener("submit", async (ev) => {
     media: mediaDraft,
     createdAt: editing ? editing.createdAt : Date.now(),
     grad: editing && editing.grad != null ? editing.grad : pickGrad(),
+    pushIds: editing && editing.pushIds ? editing.pushIds : [],
   };
   item.reminders = [...remDraft].sort((a, b) => a - b);
   item.fired = {};
@@ -811,6 +885,7 @@ $("#form").addEventListener("submit", async (ev) => {
   }
   try {
     await dbPut(item);
+    await pushSchedule(item);
     dlg.close();
     await reload();
     toast("Acara tersimpan");
@@ -927,12 +1002,15 @@ async function pushNotice(title, options) {
     badge: "icons/icon-monochrome-512.png",
     lang: "id",
   };
+  const plan = soundPlan();
   const reg =
     "serviceWorker" in navigator
       ? await navigator.serviceWorker.getRegistration()
       : null;
-  if (reg) await reg.showNotification(title, { ...base, ...options });
-  else new Notification(title, { ...base, ...options });
+  const opts = { ...base, silent: plan.silent, ...options };
+  if (reg) await reg.showNotification(title, opts);
+  else new Notification(title, opts);
+  if (plan.play) plan.play();
 }
 const showReminder = (e) =>
   pushNotice(e.title, {
@@ -1072,6 +1150,7 @@ $("#icsBtn").onclick = () => {
 
 /* ---------- aksi di acara: hapus ke sampah, pulihkan, kartu ---------- */
 async function trashEvent(e) {
+  await pushCancel(e);
   e.deletedAt = Date.now();
   await dbPut(e);
   await reload();
@@ -1083,6 +1162,7 @@ async function trashEvent(e) {
 async function restoreEvent(e) {
   delete e.deletedAt;
   await dbPut(e);
+  await pushSchedule(e);
   await reload();
   toast("Acara dipulihkan");
 }
@@ -1461,9 +1541,10 @@ async function shareCard(e) {
   }
   const p = cardParts(e);
   const text = `${e.title}: ${p.big} ${p.label}.\nHitung mundur acaramu di Acedyra: ${APP_URL}`;
+  // tautan sudah ada di dalam teks. Jangan kirim juga lewat "url", karena banyak aplikasi menempelkannya dua kali.
   const options = [
-    { title: e.title, text, url: APP_URL, files: [card.file] },
     { title: e.title, text, files: [card.file] },
+    { files: [card.file] },
   ];
   const data = navigator.canShare && options.find((o) => navigator.canShare(o));
   if (data) {
@@ -1593,18 +1674,18 @@ function applyBackground() {
     if (el.play) el.play().catch(() => {});
   } catch {}
 }
-async function setBackground(getBlob, src) {
+async function setBackground(getter, src) {
   const st = $("#bgStatus");
   st.textContent = "Memproses…";
   try {
-    const m = await processMedia(await getBlob(), 1920);
+    const { m, note } = await prepareMedia(getter, src, 1920);
     if (src) m.src = src;
     await filePut("bg", m);
     bgMedia = m;
     applyBackground();
     renderBg();
     renderMenuRows();
-    st.textContent = "Latar belakang diterapkan.";
+    st.textContent = "Latar belakang diterapkan. " + note;
   } catch (err) {
     const msg =
       err && err.user ? err.message : "Latar belakang tidak bisa disimpan.";
@@ -1817,15 +1898,21 @@ function setTab(id) {
     t.classList.toggle("active", t.dataset.nav === id),
   );
 }
+// Acara dan Kalender adalah dua tampilan terpisah. Di komputer dengan bar bawah keduanya tampil berdampingan.
+function setView(id) {
+  const cal = id === "cal";
+  document.documentElement.dataset.view = cal ? "cal" : "events";
+  setTab(cal ? "cal" : "main");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  syncClock();
+}
 $("#nav").addEventListener("click", (ev) => {
   const b = ev.target.closest("#nav [data-nav]");
   if (!b) return;
   const id = b.dataset.nav;
   $("#nav").classList.remove("open");
-  if (id === "main" || id === "cal") {
-    setTab(id);
-    $("#" + id).scrollIntoView({ behavior: "smooth", block: "start" });
-  } else if (id === "add") openForm();
+  if (id === "main" || id === "cal") setView(id);
+  else if (id === "add") openForm();
   else if (id === "menu") openMenu();
 });
 document.addEventListener("click", (ev) => {
@@ -1833,16 +1920,39 @@ document.addEventListener("click", (ev) => {
   if (nav.classList.contains("open") && !ev.target.closest("#nav"))
     nav.classList.remove("open");
 });
-if ("IntersectionObserver" in window) {
-  const io = new IntersectionObserver(
-    (en) => en.forEach((x) => x.isIntersecting && setTab(x.target.id)),
-    {
-      rootMargin: "-45% 0px -45% 0px",
-    },
-  );
-  io.observe($("#main"));
-  io.observe($("#cal"));
+
+/* ---------- jam di atas kalender (dengan milidetik kecil) ---------- */
+let clockRaf = 0;
+function paintClock() {
+  const d = new Date();
+  $("#ckTime").textContent =
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  $("#ckMs").textContent = "." + String(d.getMilliseconds()).padStart(3, "0");
+  const day = d.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  if ($("#ckDate").textContent !== day) $("#ckDate").textContent = day;
 }
+function clockLoop() {
+  paintClock();
+  clockRaf = requestAnimationFrame(clockLoop);
+}
+const clockVisible = () =>
+  !document.hidden && $("#clock").offsetParent !== null;
+// jam hanya berjalan saat terlihat, supaya hemat baterai
+function syncClock() {
+  if (clockVisible()) {
+    if (!clockRaf) clockRaf = requestAnimationFrame(clockLoop);
+  } else {
+    cancelAnimationFrame(clockRaf);
+    clockRaf = 0;
+  }
+}
+document.addEventListener("visibilitychange", syncClock);
+window.addEventListener("resize", syncClock);
 
 /* ---------- menu layar penuh ---------- */
 const MENU_ICONS = {
@@ -1854,6 +1964,7 @@ const MENU_ICONS = {
     '<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9zM10 19a2 2 0 0 0 4 0" />',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />',
   data: '<path d="M12 3v12M7 10l5 5 5-5M4 19h16" />',
+  update: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />',
   install:
     '<rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" />',
   check: '<path d="M5 12l4 4 10-10" />',
@@ -1866,6 +1977,7 @@ const SCREEN_TITLES = {
   bg: "Latar belakang",
   layout: "Tata letak tombol",
   notif: "Notifikasi pengingat",
+  update: "Update aplikasi",
   trash: "Sampah",
   data: "Cadangkan & pulihkan",
   check: "Cek kesiapan aplikasi",
@@ -1918,6 +2030,14 @@ function renderMenuRows() {
       hide: isStandalone,
     },
     {
+      id: "update",
+      title: "Update aplikasi",
+      sub: updateAvailable()
+        ? `Versi baru ${verStr(latestVer)} tersedia`
+        : `Versi terpasang ${appVersion}`,
+      badge: updateAvailable() ? "Baru" : 0,
+    },
+    {
       id: "check",
       title: "Cek kesiapan aplikasi",
       sub: "Manifest, ikon, font, mode offline",
@@ -1953,7 +2073,8 @@ function showScreen(name) {
     look: renderLook,
     bg: renderBg,
     layout: renderLayoutScreen,
-    notif: updateNotifRow,
+    notif: renderNotifScreen,
+    update: renderUpdate,
     trash: renderTrash,
     check: runCheck,
     info: renderInfo,
@@ -2161,9 +2282,13 @@ $("#chkAgain").onclick = runCheck;
 /* ---------- versi: mengikuti service worker (sw.js v7 menjadi V7.0.0) ---------- */
 async function loadVersion() {
   try {
-    const txt = await (await fetch("sw.js", { cache: "no-cache" })).text();
-    const m = txt.match(/VERSION\s*=\s*["'][^"']*?-v(\d+)["']/);
-    if (m) appVersion = `V${m[1]}.0.0`;
+    const v = parseVer(
+      await (await fetch("sw.js", { cache: "no-cache" })).text(),
+    );
+    if (v) {
+      curVer = v;
+      appVersion = verStr(v);
+    }
   } catch {}
   $("#ver").textContent = appVersion;
   renderMenuRows();
@@ -2210,6 +2335,468 @@ function handleShortcut() {
   }
 }
 
+/* ---------- suara notifikasi ---------- */
+let audioCtx = null,
+  soundMedia = null,
+  soundUrl = null;
+function actx() {
+  audioCtx =
+    audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+function tone(freq, start, dur, o = {}) {
+  const c = actx();
+  const t0 = c.currentTime + start;
+  const osc = c.createOscillator();
+  const g = c.createGain();
+  osc.type = o.type || "sine";
+  osc.frequency.setValueAtTime(freq, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(o.gain || 0.25, t0 + (o.attack || 0.01));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g).connect(c.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+const SYNTH = {
+  lonceng: () => {
+    tone(880, 0, 1.4, { gain: 0.3 });
+    tone(1760, 0, 0.9, { gain: 0.12 });
+    tone(2637, 0, 0.5, { gain: 0.06 });
+  },
+  chime: () =>
+    [1046.5, 1318.5, 1568].forEach((f, i) =>
+      tone(f, i * 0.16, 0.5, { gain: 0.22 }),
+    ),
+  ping: () => tone(1318.5, 0, 0.45, { gain: 0.3 }),
+  pelan: () => {
+    tone(659.3, 0, 0.7, { type: "triangle", gain: 0.22, attack: 0.06 });
+    tone(880, 0.28, 0.9, { type: "triangle", gain: 0.2, attack: 0.06 });
+  },
+  tetes: () => tone(1400, 0, 0.35, { gain: 0.3, to: 420 }),
+  alarm: () =>
+    [0, 0.28, 0.56].forEach((t) =>
+      tone(880, t, 0.2, { type: "square", gain: 0.12 }),
+    ),
+};
+async function loadSound() {
+  try {
+    soundMedia = (await fileGet("sound")) || null;
+  } catch {
+    soundMedia = null;
+  }
+}
+function playCustom() {
+  if (!soundMedia) return;
+  if (soundUrl) URL.revokeObjectURL(soundUrl);
+  soundUrl = URL.createObjectURL(soundMedia.blob);
+  new Audio(soundUrl).play().catch(() => {});
+}
+function playSound(snd) {
+  try {
+    if (snd.mode === "builtin" && SYNTH[snd.id]) SYNTH[snd.id]();
+    else if (snd.mode === "custom") playCustom();
+  } catch {}
+}
+const playChosen = () => playSound(settings.sound);
+// Nada buatan aplikasi hanya bisa diputar bila pengguna sudah pernah menyentuh halaman. Kalau belum, pakai suara perangkat.
+function soundPlan() {
+  const m = settings.sound.mode;
+  if (m === "device") return { silent: false };
+  if (m === "silent") return { silent: true };
+  const can = navigator.userActivation
+    ? navigator.userActivation.hasBeenActive
+    : true;
+  return can ? { silent: true, play: playChosen } : { silent: false };
+}
+function soundRows() {
+  const rows = [
+    {
+      mode: "device",
+      name: "Bawaan perangkat",
+      desc: "Memakai nada notifikasi dari pengaturan perangkatmu.",
+    },
+    { mode: "silent", name: "Senyap", desc: "Notifikasi muncul tanpa suara." },
+    ...SOUNDS.map((x) => ({
+      mode: "builtin",
+      id: x.id,
+      name: x.name,
+      desc: x.desc,
+    })),
+  ];
+  if (soundMedia)
+    rows.push({
+      mode: "custom",
+      name: "File: " + soundMedia.name,
+      desc: `${fmtDur(soundMedia.duration || 0)} · ${fmtBytes(soundMedia.size)} · dari perangkat`,
+    });
+  return rows;
+}
+function renderSound() {
+  const cur = settings.sound;
+  $("#soundList").innerHTML = soundRows()
+    .map((r, i) => {
+      const on =
+        r.mode === cur.mode && (r.mode !== "builtin" || r.id === cur.id);
+      const play =
+        r.mode === "builtin" || r.mode === "custom"
+          ? `<button type="button" class="play" data-play="${i}" aria-label="Putar ${esc(r.name)}">▶</button>`
+          : "";
+      return `<div class="snd-row"><button type="button" class="opt ${on ? "on" : ""}" data-snd="${i}">${esc(r.name)}<small>${esc(r.desc)}</small></button>${play}</div>`;
+    })
+    .join("");
+  $("#soundInfo").textContent =
+    `Nada dari perangkat: file audio (MP3, WAV, OGG, M4A) maksimal ${SOUND_LIMITS.mb} MB dan ${SOUND_LIMITS.sec} detik.`;
+}
+$("#soundList").addEventListener("click", (ev) => {
+  const rows = soundRows();
+  const pick = ev.target.closest("[data-snd]");
+  const play = ev.target.closest("[data-play]");
+  if (play) return playSound(rows[+play.dataset.play]);
+  if (!pick) return;
+  const r = rows[+pick.dataset.snd];
+  settings.sound = { mode: r.mode, id: r.id || "" };
+  saveSettings();
+  renderSound();
+  playSound(r);
+});
+function audioDuration(blob) {
+  return new Promise((resolve, reject) => {
+    const a = document.createElement("audio");
+    const u = URL.createObjectURL(blob);
+    const end = (fn, x) => {
+      URL.revokeObjectURL(u);
+      fn(x);
+    };
+    a.preload = "metadata";
+    a.onloadedmetadata = () =>
+      end(resolve, isFinite(a.duration) ? a.duration : 0);
+    a.onerror = () =>
+      end(reject, bad("File audio tidak bisa diputar di browser ini."));
+    setTimeout(
+      () => end(reject, bad("File audio terlalu lama dibaca.")),
+      10000,
+    );
+    a.src = u;
+  });
+}
+$("#soundFile").addEventListener("change", async (ev) => {
+  const f = ev.target.files[0];
+  ev.target.value = "";
+  if (!f) return;
+  try {
+    if (
+      !/^audio\//.test(f.type) &&
+      !/\.(mp3|wav|ogg|m4a|aac|opus|flac|weba)$/i.test(f.name)
+    )
+      throw bad("Pilih file audio (MP3, WAV, OGG, atau M4A).");
+    if (f.size > SOUND_LIMITS.mb * MB)
+      throw bad(
+        `File audio terlalu besar (${fmtBytes(f.size)}). Maksimal ${SOUND_LIMITS.mb} MB.`,
+      );
+    const dur = await audioDuration(f);
+    if (dur > SOUND_LIMITS.sec)
+      throw bad(
+        `Nada terlalu panjang (${fmtDur(dur)}). Maksimal ${SOUND_LIMITS.sec} detik.`,
+      );
+    soundMedia = { blob: f, name: f.name, size: f.size, duration: dur };
+    await filePut("sound", soundMedia);
+    settings.sound = { mode: "custom", id: "" };
+    saveSettings();
+    renderSound();
+    playChosen();
+    toast("Nada dari perangkat dipakai.");
+  } catch (err) {
+    toast(
+      err && err.user ? err.message : "File audio tidak bisa dibaca.",
+      5500,
+    );
+  }
+});
+
+/* ---------- update aplikasi ---------- */
+let curVer = null,
+  latestVer = null,
+  updating = false;
+const parseVer = (t) => {
+  const m = t.match(/VERSION\s*=\s*["'][^"']*?-v(\d+)\.(\d+)\.(\d+)["']/);
+  return m ? [+m[1], +m[2], +m[3]] : null;
+};
+const verStr = (v) => `V${v[0]}.${v[1]}.${v[2]}`;
+const cmpVer = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+const updateAvailable = () =>
+  !!(curVer && latestVer && cmpVer(latestVer, curVer) > 0);
+
+async function checkUpdate() {
+  if (navigator.onLine !== false) {
+    try {
+      // ?nocache dilewati oleh service worker, jadi yang dibaca adalah versi di server
+      latestVer = parseVer(
+        await (
+          await fetch("sw.js?nocache=" + Date.now(), { cache: "no-store" })
+        ).text(),
+      );
+    } catch {
+      latestVer = null;
+    }
+  }
+  renderUpdate();
+  renderMenuRows();
+}
+function renderUpdate() {
+  $("#updCur").textContent = appVersion;
+  $("#updNew").textContent = latestVer ? verStr(latestVer) : "-";
+  if (updating) return;
+  const st = $("#updStatus"),
+    btn = $("#updBtn");
+  btn.disabled = false;
+  $("#updBarWrap").hidden = true;
+  if (updateAvailable()) {
+    st.textContent = "Versi baru tersedia.";
+    btn.textContent = "Perbarui sekarang";
+  } else if (latestVer) {
+    st.textContent = "Aplikasi sudah versi terbaru.";
+    btn.textContent = "Cek pembaruan";
+  } else {
+    st.textContent =
+      navigator.onLine === false
+        ? "Kamu sedang offline. Pembaruan perlu internet."
+        : "Belum diperiksa.";
+    btn.textContent = "Cek pembaruan";
+  }
+}
+async function applyUpdate() {
+  const st = $("#updStatus"),
+    btn = $("#updBtn"),
+    bar = $("#updBar");
+  const reg =
+    "serviceWorker" in navigator
+      ? await navigator.serviceWorker.getRegistration()
+      : null;
+  if (!reg) return location.reload();
+  updating = true;
+  btn.disabled = true;
+  $("#updBarWrap").hidden = false;
+  bar.style.width = "4%";
+  st.textContent = "Mengunduh pembaruan…";
+  const onMsg = (ev) => {
+    const d = ev.data;
+    if (d && d.type === "sw-progress") {
+      bar.style.width = Math.max(4, Math.round((d.done / d.total) * 100)) + "%";
+      st.textContent = `Mengunduh pembaruan… ${d.done} dari ${d.total} file`;
+    }
+  };
+  navigator.serviceWorker.addEventListener("message", onMsg);
+  // service worker baru langsung aktif setelah semua file terunduh, lalu mengambil alih halaman
+  const took = new Promise((res) =>
+    navigator.serviceWorker.addEventListener("controllerchange", res, {
+      once: true,
+    }),
+  );
+  await reg.update().catch(() => {});
+  const r = await Promise.race([
+    took.then(() => "ok"),
+    new Promise((res) => setTimeout(() => res("timeout"), 90000)),
+  ]);
+  navigator.serviceWorker.removeEventListener("message", onMsg);
+  if (r === "timeout") {
+    updating = false;
+    st.textContent = "Pembaruan belum selesai. Coba lagi sebentar lagi.";
+    btn.disabled = false;
+    return;
+  }
+  bar.style.width = "100%";
+  st.textContent = "Terpasang. Memuat ulang…";
+  setTimeout(() => location.reload(), 700);
+}
+$("#updBtn").onclick = async () => {
+  if (updating) return;
+  if (updateAvailable()) return applyUpdate();
+  $("#updStatus").textContent = "Memeriksa…";
+  await checkUpdate();
+};
+
+/* ---------- notifikasi saat aplikasi tertutup (Web Push lewat server) ---------- */
+let pushCfg = null;
+const pushSupported = () =>
+  "serviceWorker" in navigator && "PushManager" in window && hasNotif();
+async function loadPushCfg() {
+  try {
+    const r = await fetch("api/push-config", { cache: "no-store" });
+    pushCfg = r.ok
+      ? await r.json()
+      : { enabled: false, reason: r.status === 404 ? "noserver" : "error" };
+  } catch {
+    pushCfg = { enabled: false, reason: "offline" };
+  }
+  return pushCfg;
+}
+const b64ToU8 = (b64) => {
+  const raw = atob(
+    (b64 + "=".repeat((4 - (b64.length % 4)) % 4))
+      .replace(/-/g, "+")
+      .replace(/_/g, "/"),
+  );
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+};
+const pushSub = async () =>
+  (await navigator.serviceWorker.ready).pushManager.getSubscription();
+const postJSON = (u, body) =>
+  fetch(u, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+async function pushEnable() {
+  if (!pushSupported())
+    throw bad(
+      "Browser ini belum mendukung notifikasi latar. Di iPhone, tambahkan aplikasi ke Layar Utama dulu.",
+    );
+  const cfg = pushCfg && pushCfg.enabled ? pushCfg : await loadPushCfg();
+  if (!cfg.enabled)
+    throw bad(
+      "Server notifikasi belum siap. Ikuti panduan di bawah, lalu deploy ulang.",
+    );
+  if (Notification.permission === "default")
+    await Notification.requestPermission();
+  if (Notification.permission !== "granted")
+    throw bad(
+      "Izin notifikasi diperlukan. Aktifkan lewat pengaturan situs di browser.",
+    );
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub)
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: b64ToU8(cfg.publicKey),
+    });
+  settings.push = true;
+  saveSettings();
+  await pushSyncAll();
+}
+async function pushDisable() {
+  for (const e of events)
+    await pushCancel(e)
+      .then(() => dbPut(e))
+      .catch(() => {});
+  try {
+    const sub = await pushSub();
+    if (sub) await sub.unsubscribe();
+  } catch {}
+  settings.push = false;
+  saveSettings();
+}
+async function pushSyncAll() {
+  for (const e of events) await pushSchedule(e);
+}
+async function pushSchedule(e) {
+  if (!settings.push || !e.reminders || !e.reminders.length) return;
+  const t = new Date(e.date).getTime();
+  if (!(t > Date.now())) return;
+  try {
+    const sub = await pushSub();
+    if (!sub) return;
+    await pushCancel(e);
+    const r = await postJSON("api/push-schedule", {
+      subscription: sub.toJSON(),
+      eventId: e.id,
+      title: e.title,
+      start: t,
+      whenText: fmtDate(e.date),
+      reminders: e.reminders,
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    e.pushIds = (await r.json()).ids || [];
+    await dbPut(e);
+  } catch (err) {
+    console.warn("Jadwal notifikasi latar gagal", err);
+  }
+}
+async function pushCancel(e) {
+  if (!e.pushIds || !e.pushIds.length) return;
+  try {
+    await postJSON("api/push-cancel", { ids: e.pushIds });
+  } catch {}
+  e.pushIds = [];
+}
+// Saat aplikasi dibuka: pastikan langganan masih ada. Tidak pernah meminta izin sendiri.
+async function pushEnsure() {
+  if (
+    !settings.push ||
+    !pushSupported() ||
+    Notification.permission !== "granted"
+  )
+    return;
+  try {
+    if (!(await pushSub())) await pushEnable();
+  } catch {}
+}
+async function renderPush() {
+  const st = $("#pushState"),
+    btn = $("#pushBtn"),
+    off = $("#pushOff");
+  if (!pushSupported()) {
+    st.textContent =
+      "Browser ini belum mendukung notifikasi latar. Di iPhone, tambahkan aplikasi ke Layar Utama dulu.";
+    btn.hidden = off.hidden = true;
+    return;
+  }
+  btn.hidden = false;
+  st.textContent = "Memeriksa server notifikasi…";
+  const cfg = pushCfg || (await loadPushCfg());
+  const sub = await pushSub().catch(() => null);
+  if (!cfg.enabled) {
+    st.textContent =
+      cfg.reason === "noserver"
+        ? "Server notifikasi tidak ditemukan. Fitur ini hanya jalan bila aplikasi dibuka dari alamat Vercel-mu."
+        : cfg.reason === "offline"
+          ? "Kamu sedang offline."
+          : "Server notifikasi belum diatur. Ikuti panduan di bawah, lalu deploy ulang.";
+    btn.textContent = "Periksa lagi";
+    off.hidden = true;
+  } else if (settings.push && sub) {
+    st.textContent = "Aktif. Pengingat akan sampai walau aplikasi tertutup.";
+    btn.textContent = "Sinkronkan ulang pengingat";
+    off.hidden = false;
+  } else {
+    st.textContent = "Server siap. Ketuk tombol untuk mengaktifkan.";
+    btn.textContent = "Aktifkan notifikasi latar";
+    off.hidden = true;
+  }
+}
+$("#pushBtn").onclick = async () => {
+  const btn = $("#pushBtn");
+  btn.disabled = true;
+  try {
+    pushCfg = null;
+    await loadPushCfg();
+    if (pushCfg.enabled) {
+      await pushEnable();
+      toast("Notifikasi latar aktif.", 3500);
+    }
+  } catch (err) {
+    toast(
+      err && err.user ? err.message : "Gagal mengaktifkan notifikasi latar.",
+      6500,
+    );
+  }
+  btn.disabled = false;
+  renderPush();
+};
+$("#pushOff").onclick = async () => {
+  await pushDisable();
+  renderPush();
+  toast("Notifikasi latar dimatikan.");
+};
+function renderNotifScreen() {
+  updateNotifRow();
+  renderSound();
+  renderPush();
+}
+
 /* ---------- mulai ---------- */
 applyTheme();
 renderNav();
@@ -2220,9 +2807,13 @@ openDB()
   .then(async (d) => {
     db = d;
     await loadBackground();
+    await loadSound();
     await reload();
     await purgeTrash();
     handleShortcut();
+    syncClock();
+    pushEnsure();
+    setTimeout(checkUpdate, 4000);
   })
   .catch(() => {
     $("#main").innerHTML =

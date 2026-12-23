@@ -1,13 +1,18 @@
 <!doctype html>
-<html lang="id" data-style="glass" data-mode="light" data-nav="bar">
+<html
+  lang="id"
+  data-style="glass"
+  data-mode="light"
+  data-nav="bar"
+  data-view="events"
+>
   <head>
     <meta charset="utf-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="google-site-verification" content="kAjpqMhZCgOwzfpT3EYmPmPNbk6mIUxDXrWPUox07Qc" />
-    <title>Acedyra — Hitung Mundur Acara</title>
+    <title>Acedyra</title>
     <meta
       name="description"
       content="Hitung mundur acara dan kenangan dengan foto, GIF, dan video. Delapan gaya tampilan, pengingat, data tersimpan di perangkatmu, dan bisa dipakai tanpa internet."
@@ -179,6 +184,12 @@
       <div class="layout">
         <section id="main"></section>
         <aside class="side">
+          <div class="clock" id="clock">
+            <div class="clock-time">
+              <span id="ckTime">00:00:00</span><small id="ckMs">.000</small>
+            </div>
+            <div class="clock-date" id="ckDate"></div>
+          </div>
           <div class="cal" id="cal"></div>
           <div class="mlist" id="mlist"></div>
         </aside>
@@ -322,12 +333,68 @@
             <button type="button" class="btn primary" id="notifBtn">
               Aktifkan dan coba notifikasi
             </button>
+
+            <h3 class="mh">Suara notifikasi</h3>
+            <div class="opts" id="soundList"></div>
+            <div class="btn-row">
+              <label class="btn ghost"
+                >Pilih nada dari perangkat<input
+                  type="file"
+                  id="soundFile"
+                  accept="audio/*"
+                  hidden
+              /></label>
+            </div>
+            <p class="hint" id="soundInfo"></p>
             <p class="hint">
-              Notifikasi paling andal saat aplikasi terbuka. Untuk pengingat
-              yang pasti berbunyi saat aplikasi tertutup, gunakan tombol Simpan
-              ke kalender HP di formulir acara. Di iPhone, notifikasi hanya
-              jalan setelah aplikasi ditambahkan ke Layar Utama.
+              Nada pilihanmu diputar saat aplikasi terbuka. Saat aplikasi
+              tertutup, suara notifikasi ditentukan oleh pengaturan notifikasi
+              perangkat, karena browser tidak mengizinkan nada khusus di sana.
             </p>
+
+            <h3 class="mh">Saat aplikasi tertutup</h3>
+            <p class="hint" id="pushState"></p>
+            <button type="button" class="btn ghost" id="pushBtn">
+              Aktifkan notifikasi latar
+            </button>
+            <button type="button" class="btn ghost" id="pushOff" hidden>
+              Matikan notifikasi latar
+            </button>
+            <details class="howto">
+              <summary>Cara menyiapkan server notifikasi (sekali saja)</summary>
+              <ol>
+                <li>
+                  Buat akun gratis di <b>upstash.com</b>, buka <b>QStash</b>,
+                  lalu salin <code>QSTASH_TOKEN</code>,
+                  <code>QSTASH_CURRENT_SIGNING_KEY</code>, dan
+                  <code>QSTASH_NEXT_SIGNING_KEY</code>. Jika ada
+                  <code>QSTASH_URL</code> di halaman itu, salin juga.
+                </li>
+                <li>
+                  Buka <code>/vapid.html</code> di situs ini, ketuk
+                  <b>Buat kunci baru</b>, lalu salin
+                  <code>VAPID_PUBLIC_KEY</code> dan
+                  <code>VAPID_PRIVATE_KEY</code>.
+                </li>
+                <li>
+                  Di Vercel buka Project, Settings, Environment Variables, lalu
+                  isi semua variabel di atas.
+                </li>
+                <li>
+                  Deploy ulang: di Vercel buka Deployments, ketuk titik tiga
+                  pada deploy teratas, lalu pilih Redeploy.
+                </li>
+                <li>
+                  Kembali ke layar ini, ketuk <b>Aktifkan notifikasi latar</b>,
+                  lalu izinkan notifikasi.
+                </li>
+              </ol>
+              <p class="hint">
+                Panduan lengkap ada di file
+                <code>PANDUAN-NOTIFIKASI-HP.md</code>. Di iPhone, aplikasi harus
+                ditambahkan ke Layar Utama dulu.
+              </p>
+            </details>
           </section>
 
           <section class="mscreen" data-screen="trash" hidden>
@@ -375,6 +442,28 @@
             <button type="button" class="btn ghost" id="chkAgain">
               Periksa lagi
             </button>
+          </section>
+
+          <section class="mscreen" data-screen="update" hidden>
+            <div class="upd-box">
+              <div class="upd-line">
+                <span>Versi terpasang</span><b id="updCur">-</b>
+              </div>
+              <div class="upd-line">
+                <span>Versi terbaru</span><b id="updNew">-</b>
+              </div>
+              <div class="upd-bar" id="updBarWrap" hidden>
+                <i id="updBar"></i>
+              </div>
+              <p class="hint" id="updStatus"></p>
+            </div>
+            <button type="button" class="btn primary" id="updBtn">
+              Cek pembaruan
+            </button>
+            <p class="hint">
+              Aplikasi mengunduh versi baru, memasangnya otomatis, lalu memuat
+              ulang. Acara dan fotomu tidak terhapus.
+            </p>
           </section>
 
           <section class="mscreen" data-screen="info" hidden>

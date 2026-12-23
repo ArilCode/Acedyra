@@ -76,5 +76,13 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/media.js": {
+      "maxDuration": 30
+    },
+    "api/push-send.js": {
+      "maxDuration": 20
+    }
+  }
 }
