@@ -88,12 +88,18 @@ async function resolveMedia(input, mode = "auto", f = { safeFetch, readText }) {
 
   // Google: hasil pencarian gambar menyimpan alamat aslinya di parameter imgurl
   if (hostIs(host, "google.com") || /^google\.[a-z.]+$/.test(host)) {
-    if (u.pathname === "/imgres" && /^https?:/.test(q.get("imgurl") || ""))
-      return {
-        source: "Google Gambar",
-        candidates: [{ url: q.get("imgurl"), kind: "image" }],
-        note: "",
-      };
+    const img = q.get("imgurl") || "";
+    const ref = q.get("imgrefurl") || "";
+    if (/^https?:/.test(img)) {
+      const candidates = [{ url: img, kind: "image" }];
+      const ig = ref.match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel)\/([\w-]+)/);
+      if (ig) candidates.unshift({ url: `https://www.instagram.com/p/${ig[1]}/media/?size=l`, kind: "image" });
+      if (/^https?:/.test(ref)) {
+        const page = await resolveMedia(ref, "image", f).catch(() => null);
+        if (page) candidates.push(...page.candidates);
+      }
+      return { source: "Google Gambar", candidates, note: "" };
+    }
     const dest = q.get("url") || q.get("q");
     if (u.pathname === "/url" && /^https?:/.test(dest || ""))
       return resolveMedia(dest, mode, f);

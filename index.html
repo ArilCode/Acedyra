@@ -174,6 +174,8 @@
           <h1 class="wordmark">Acedyra</h1>
         </a>
         <div class="appbar-actions">
+          <button class="btn ghost" data-go-nav="main">Acara</button>
+          <button class="btn ghost" data-go-nav="cal">Kalender</button>
           <button class="btn ghost" data-act="menu">Menu</button>
           <button class="btn primary" data-act="new">Tambah acara</button>
         </div>
@@ -315,6 +317,8 @@
           </section>
 
           <section class="mscreen" data-screen="layout" hidden>
+            <h3 class="mh">Posisi bilah vertikal</h3>
+            <div id="vpos"><button type="button" class="chip" data-v="top">Atas</button> <button type="button" class="chip" data-v="mid">Tengah</button> <button type="button" class="chip" data-v="bottom">Bawah</button></div>
             <h3 class="mh">Gaya letak tombol</h3>
             <div class="opts" id="navStyles"></div>
             <h3 class="mh">Urutan tombol</h3>
@@ -360,41 +364,6 @@
             <button type="button" class="btn ghost" id="pushOff" hidden>
               Matikan notifikasi latar
             </button>
-            <details class="howto">
-              <summary>Cara menyiapkan server notifikasi (sekali saja)</summary>
-              <ol>
-                <li>
-                  Buat akun gratis di <b>upstash.com</b>, buka <b>QStash</b>,
-                  lalu salin <code>QSTASH_TOKEN</code>,
-                  <code>QSTASH_CURRENT_SIGNING_KEY</code>, dan
-                  <code>QSTASH_NEXT_SIGNING_KEY</code>. Jika ada
-                  <code>QSTASH_URL</code> di halaman itu, salin juga.
-                </li>
-                <li>
-                  Buka <code>/vapid.html</code> di situs ini, ketuk
-                  <b>Buat kunci baru</b>, lalu salin
-                  <code>VAPID_PUBLIC_KEY</code> dan
-                  <code>VAPID_PRIVATE_KEY</code>.
-                </li>
-                <li>
-                  Di Vercel buka Project, Settings, Environment Variables, lalu
-                  isi semua variabel di atas.
-                </li>
-                <li>
-                  Deploy ulang: di Vercel buka Deployments, ketuk titik tiga
-                  pada deploy teratas, lalu pilih Redeploy.
-                </li>
-                <li>
-                  Kembali ke layar ini, ketuk <b>Aktifkan notifikasi latar</b>,
-                  lalu izinkan notifikasi.
-                </li>
-              </ol>
-              <p class="hint">
-                Panduan lengkap ada di file
-                <code>PANDUAN-NOTIFIKASI-HP.md</code>. Di iPhone, aplikasi harus
-                ditambahkan ke Layar Utama dulu.
-              </p>
-            </details>
           </section>
 
           <section class="mscreen" data-screen="trash" hidden>
@@ -479,6 +448,7 @@
     <dialog id="dlg">
       <form id="form" method="dialog">
         <h2 id="fTitle">Tambah acara</h2>
+        <label class="f">Template<select class="in" id="fTpl"></select></label>
         <label class="f"
           >Nama acara<input
             class="in"

@@ -1,10 +1,11 @@
 /* Data statis Acedyra: gaya, batas unggah, palet gradien, info, dan perubahan log. */
 
 const APP_NAME = "Acedyra";
-const APP_FALLBACK_VERSION = "V7.1.1";
+const APP_FALLBACK_VERSION = "V8.4.0";
 
 /* Gaya tampilan. themeColor = warna bar status browser untuk mode siang / malam. */
 const STYLES = [
+  // gaya pertama tetap bawaan; gaya baru ditambahkan di akhir
   {
     id: "glass",
     name: "Liquid Glass",
@@ -61,6 +62,15 @@ const STYLES = [
     swatch: ["#008080", "#c0c0c0", "#000080"],
     themeColor: { light: "#008080", dark: "#003c3c" },
   },
+  { id: "material", name: "Material You", desc: "Krem-mint, kartu hijau limau membulat.", swatch: ["#f3f6e4", "#4f6b1f", "#cfe86a"], themeColor: { light: "#f3f6e4", dark: "#14180d" } },
+  { id: "terminal", name: "Terminal", desc: "CRT hitam, teks hijau menyala.", swatch: ["#001504", "#4dff7a", "#0a5a22"], themeColor: { light: "#001504", dark: "#000800" } },
+  { id: "handdrawn", name: "Hand-drawn", desc: "Kertas bergaris dan coretan pena.", swatch: ["#fdfbf2", "#2f55c8", "#fff07a"], themeColor: { light: "#fdfbf2", dark: "#202126" } },
+  { id: "y2k", name: "Y2K Chrome", desc: "Biru es metalik dan gel mengkilap.", swatch: ["#d9ecfb", "#0a6fe0", "#a9d6ff"], themeColor: { light: "#d9ecfb", dark: "#0b1a2e" } },
+  { id: "bauhaus", name: "Bauhaus", desc: "Bentuk geometris, merah-biru-kuning.", swatch: ["#f4ecd8", "#1f4fbf", "#f2c230"], themeColor: { light: "#f4ecd8", dark: "#171717" } },
+  { id: "pixel", name: "Pixel Art", desc: "8-bit ungu gelap, bingkai bertangga.", swatch: ["#e9ddff", "#6a2fd0", "#ffd84d"], themeColor: { light: "#e9ddff", dark: "#1b1030" } },
+  { id: "aurora", name: "Aurora Gradient", desc: "Pastel terang dengan cahaya aurora.", swatch: ["#f5f3ff", "#6a4df0", "#d8d0ff"], themeColor: { light: "#f5f3ff", dark: "#0e0c22" } },
+  { id: "vapor", name: "Vaporwave", desc: "Langit ungu, matahari retro, neon.", swatch: ["#ffd6f3", "#b0149a", "#8ff4ff"], themeColor: { light: "#ffd6f3", dark: "#1c0a3d" } },
+  { id: "manga", name: "Manga", desc: "Panel komik hitam-putih beraksen merah.", swatch: ["#ffffff", "#d5121f", "#ffd9dc"], themeColor: { light: "#ffffff", dark: "#111111" } },
 ];
 
 /* Syarat unggah foto, GIF, dan video (acara maupun latar belakang). */
@@ -74,9 +84,9 @@ const LIMITS = {
   videoSec: 10,
 };
 const LIMITS_TEXT =
-  `Foto minimal ${LIMITS.minLong}×${LIMITS.minShort} px, maksimal ${LIMITS.imageMB} MB (otomatis dikecilkan saat disimpan). ` +
+  `Foto minimal ${LIMITS.minLong}×${LIMITS.minShort} px, maksimal ${LIMITS.imageMB} MB (foto lebih besar, sampai 40 MB, otomatis dikecilkan). ` +
   `GIF maksimal ${LIMITS.gifMB} MB dan ${LIMITS.gifSec} detik. ` +
-  `Video MP4 atau WebM maksimal ${LIMITS.videoMB} MB dan ${LIMITS.videoSec} detik.`;
+  `Video MP4 atau WebM maksimal ${LIMITS.videoMB} MB dan ${LIMITS.videoSec} detik; yang lebih panjang dipotong otomatis (tanpa suara).`;
 
 /* Nada notifikasi bawaan. Dibuat langsung oleh browser (tanpa file), jadi ringan dan jalan offline. */
 const SOUNDS = [
@@ -144,15 +154,15 @@ const INFO = [
   {
     title: "Aman atau berbahaya?",
     body: [
-      "Aman untuk dipakai. Tidak ada akun, tidak ada pelacakan, dan acara serta fotomu disimpan di perangkatmu sendiri, bukan di server.",
+      "Aman untuk dipakai. Tidak ada akun, tidak ada pelacakan, dan acara serta fotomu disimpan di perangkatmu sendiri.",
     ],
     steps: [
       "Kalau data browser dihapus atau aplikasi dilepas, acaramu ikut hilang. Cadangkan lewat Menu, Data.",
-      "Link yang kamu tempel diteruskan ke server Acedyra di Vercel untuk diambil gambarnya atau videonya, lalu langsung dikirim kembali ke perangkatmu. Aplikasi tidak menyimpan link itu. Kalau server tidak tersedia, browser mencoba langsung atau lewat layanan proxy gambar publik (wsrv.nl).",
-      "Notifikasi saat aplikasi tertutup memakai server push yang kamu siapkan sendiri (Upstash QStash). Server itu menerima alamat langganan notifikasi perangkatmu, judul acara, dan waktu pengingat. Fitur ini opsional.",
+      "Link yang kamu tempel diteruskan ke layanan online Acedyra untuk diambil gambarnya atau videonya, lalu langsung dikirim kembali ke perangkatmu. Aplikasi tidak menyimpan link itu. Kalau layanan itu tidak tersedia, browser mencoba langsung atau lewat layanan proxy gambar publik (wsrv.nl).",
+      "Notifikasi saat aplikasi tertutup bersifat opsional dan dikirim lewat layanan online. Layanan itu menerima alamat langganan notifikasi perangkatmu, judul acara, dan waktu pengingat.",
       "Jangan menaruh data rahasia di nama atau catatan acara, karena bisa terlihat di layar, notifikasi, dan kartu yang dibagikan.",
       "Latar atau foto berupa video dan GIF lebih boros baterai dan kuota penyimpanan.",
-      "Notifikasi bersifat opsional. Tanpa server push, pengingat yang pasti berbunyi saat aplikasi tertutup adalah lewat kalender HP (.ics).",
+      "Pengingat yang pasti berbunyi saat aplikasi tertutup adalah lewat kalender HP (.ics).",
     ],
   },
   {
@@ -170,13 +180,48 @@ const INFO = [
 ];
 
 const CHANGELOG = [
+  { v: "8.4.0", title: "Penyempurnaan", items: ["GIF panjang dipotong otomatis.", "Animasi dan ikon timbul diperluas."] },
+  { v: "8.3.2", title: "Perbaikan kecil", items: ["Pesan setelah menyimpan acara tidak lagi terjepit."] },
   {
-    v: "7.1.1",
-    title: "Panduan notifikasi untuk HP",
+    v: "8.3.1",
+    title: "Detail gaya",
+    items: ["Bar bergelombang dan bersegmen, angka berongga, tombol khas, dan stiker hemat pada beberapa gaya."],
+  },
+  {
+    v: "8.3.0",
+    title: "9 gaya baru",
     items: [
-      "Halaman vapid.html untuk membuat kunci notifikasi langsung dari browser HP, tanpa komputer.",
-      "Panduan langkah demi langkah yang bisa diikuti seluruhnya dari HP: PANDUAN-NOTIFIKASI-HP.md.",
-      "Perbaikan: membuka halaman lain di situs (misalnya vapid.html) tidak lagi menimpa salinan offline halaman utama.",
+      "Material You, Terminal, Hand-drawn, Y2K Chrome, Bauhaus, Pixel Art, Aurora Gradient, Vaporwave, dan Manga.",
+      "Animasi saat berpindah halaman, menekan tombol, dan menggulir.",
+      "Ikon tombol dan menu tampil timbul.",
+    ],
+  },
+  {
+    v: "8.2.0",
+    title: "Foto, video, dan ikon",
+    items: [
+      "Video yang terlalu panjang atau besar dipotong otomatis, dan foto besar dikecilkan.",
+      "Link hasil pencarian Google Gambar lebih sering berhasil diambil.",
+      "Ikon aplikasi lebih tajam.",
+    ],
+  },
+  {
+    v: "8.1.0",
+    title: "Template acara dan menu lebih rapi",
+    items: [
+      "Template hari besar dengan tanggal terisi otomatis.",
+      "Menu dikelompokkan, ada titik penanda, dan blur bisa dilihat langsung.",
+      "Simpan dan hapus acara lebih cepat.",
+      "Posisi bilah vertikal bisa diatur. Di layar lebar, tombol ada di navbar.",
+    ],
+  },
+  {
+    v: "8.0.0",
+    title: "Kalender dan tampilan lebih rapi",
+    items: [
+      "Kalender dimulai dari Minggu. Angka hari Minggu merah dan Jumat hijau.",
+      "Tombol bola dan melingkar berubah jadi silang saat terbuka.",
+      "Keterangan di aplikasi dibuat lebih sederhana.",
     ],
   },
   {
@@ -189,8 +234,7 @@ const CHANGELOG = [
       "Perbaikan: link tidak lagi muncul dua kali saat membagikan kartu.",
       "Pilihan suara notifikasi: 6 nada bawaan, senyap, bawaan perangkat, atau file audio dari perangkat.",
       "Menu Update aplikasi: ketuk, tunggu unduhan selesai, dan aplikasi memperbarui diri otomatis.",
-      "Notifikasi saat aplikasi tertutup lewat Web Push. Perlu menyiapkan server sekali (lihat PANDUAN-NOTIFIKASI-HP.md).",
-      "Penomoran versi tiga angka: V1.0.0 untuk perubahan besar, angka tengah untuk penambahan atau perbaikan kecil, angka akhir untuk bug atau perubahan sangat kecil.",
+      "Notifikasi saat aplikasi tertutup.",
     ],
   },
   {
@@ -206,7 +250,6 @@ const CHANGELOG = [
       "Acara yang dihapus masuk Sampah, bisa dipulihkan, dan hilang permanen setelah 7 hari (bisa diatur).",
       "Tata letak tombol: bar bawah, bola mengambang, vertikal kanan atau kiri, dan melingkar, dengan urutan yang bisa diatur.",
       "Logo di navbar otomatis ke tengah saat tidak ada tombol. Kartu tanpa foto memakai gradien acak yang serasi.",
-      "Kode dipisah menjadi HTML, CSS, dan JavaScript. Nomor versi mengikuti service worker.",
     ],
   },
   {
@@ -229,19 +272,18 @@ const CHANGELOG = [
   },
   {
     v: "4.0.0",
-    title: "Navbar, menu, dan kelengkapan PWA",
+    title: "Navbar, menu, dan pemasangan aplikasi",
     items: [
       "Navbar atas dan bilah navigasi bawah (Acara, Kalender, Tambah, Menu).",
       "Menu berisi cadangkan, pulihkan, dan cek kesiapan aplikasi.",
       "Set ikon lengkap untuk Android, iOS, dan Windows, serta splash screen iPhone.",
-      "Service worker lebih tahan banting dan font disimpan lokal.",
     ],
   },
   {
     v: "3.0.0",
     title: "Perbaikan kartu",
     items: [
-      "Kartu tetap jadi walau font atau foto bermasalah.",
+      "Kartu tetap jadi walau huruf atau foto bermasalah.",
       "Pesan error menampilkan penyebabnya, dan tombol Bagikan lebih andal.",
     ],
   },
@@ -259,7 +301,7 @@ const CHANGELOG = [
     items: [
       "Kalender hitung mundur dengan hari, jam, menit, dan detik.",
       "Foto acara tersimpan di perangkat dan tampil di kalender.",
-      "Bisa dijalankan di localhost, dipasang sebagai PWA, dan jalan offline.",
+      "Bisa dipasang sebagai aplikasi dan jalan offline.",
       "Cadangkan dan pulihkan data, ikon, serta gambar OG.",
     ],
   },

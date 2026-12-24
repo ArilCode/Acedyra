@@ -316,6 +316,82 @@ function probeVideo(blob) {
   });
 }
 
+/* Merekam ulang 10 detik pertama video lewat kanvas. Hasil WebM tanpa suara. */
+async function trimVideo(blob) {
+  const v = document.createElement("video");
+  v.muted = true;
+  v.playsInline = true;
+  const url = URL.createObjectURL(blob);
+  try {
+    v.src = url;
+    await new Promise((ok, no) => {
+      v.onloadeddata = ok;
+      v.onerror = no;
+      setTimeout(no, 15000);
+    });
+    toast("Memotong video, tunggu sekitar 10 detik…", 11000);
+    const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(v.videoWidth * k);
+    c.height = Math.round(v.videoHeight * k);
+    const x = c.getContext("2d");
+    const rec = new MediaRecorder(c.captureStream(30), { mimeType: "video/webm", videoBitsPerSecond: 4e6 });
+    const parts = [];
+    rec.ondataavailable = (ev) => parts.push(ev.data);
+    const done = new Promise((ok) => (rec.onstop = ok));
+    await v.play();
+    rec.start();
+    const t0 = performance.now();
+    await new Promise((ok) => {
+      const draw = () => {
+        x.drawImage(v, 0, 0, c.width, c.height);
+        if (v.ended || v.currentTime >= LIMITS.videoSec - 0.1 || performance.now() - t0 > 25000) return ok();
+        requestAnimationFrame(draw);
+      };
+      draw();
+    });
+    rec.stop();
+    v.pause();
+    await done;
+    return new Blob(parts, { type: "video/webm" });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/* GIF panjang: putar bingkainya di kanvas lalu rekam 10 detik pertama. */
+async function trimGif(blob) {
+  const dec = new ImageDecoder({ data: await blob.arrayBuffer(), type: "image/gif" });
+  await dec.tracks.ready;
+  await dec.completed;
+  const c = document.createElement("canvas");
+  const x = c.getContext("2d");
+  let rec, done, total = 0;
+  const parts = [];
+  for (let i = 0; i < dec.tracks.selectedTrack.frameCount && total < (LIMITS.videoSec - 0.6) * 1000; i++) {
+    const { image } = await dec.decode({ frameIndex: i });
+    if (!i) {
+      c.width = image.displayWidth;
+      c.height = image.displayHeight;
+    }
+    x.drawImage(image, 0, 0);
+    const ms = Math.max(20, (image.duration || 100000) / 1000);
+    image.close();
+    if (!rec) {
+      rec = new MediaRecorder(c.captureStream(30), { mimeType: "video/webm", videoBitsPerSecond: 4e6 });
+      rec.ondataavailable = (ev) => parts.push(ev.data);
+      done = new Promise((ok) => (rec.onstop = ok));
+      rec.start();
+    }
+    await new Promise((ok) => setTimeout(ok, ms));
+    total += ms;
+  }
+  rec.stop();
+  await done;
+  dec.close();
+  return new Blob(parts, { type: "video/webm" });
+}
+
 /* Memeriksa syarat lalu menyiapkan media untuk disimpan. Foto dikecilkan, GIF dan video disimpan apa adanya. */
 async function processMedia(blob, maxDim = 1600) {
   const kind = await sniff(blob);
@@ -325,9 +401,9 @@ async function processMedia(blob, maxDim = 1600) {
     );
   const orig = blob.size;
   if (kind === "image") {
-    if (orig > LIMITS.imageMB * MB)
+    if (orig > 40 * MB)
       throw bad(
-        `Foto terlalu besar (${fmtBytes(orig)}). Maksimal ${LIMITS.imageMB} MB.`,
+        `Foto terlalu besar (${fmtBytes(orig)}). Maksimal 40 MB.`,
       );
     let bmp;
     try {
@@ -359,6 +435,14 @@ async function processMedia(blob, maxDim = 1600) {
     };
   }
   if (kind === "gif") {
+    const long = gifInfo(await blob.arrayBuffer()).dur > LIMITS.gifSec + 0.05;
+    if ((long || orig > LIMITS.gifMB * MB) && orig <= 60 * MB && window.ImageDecoder && window.MediaRecorder) {
+      const cut = await trimGif(blob).catch(() => null);
+      if (cut && cut.size <= LIMITS.videoMB * MB) {
+        toast("GIF dipotong otomatis menjadi video.", 5000);
+        return processMedia(cut, maxDim);
+      }
+    }
     if (orig > LIMITS.gifMB * MB)
       throw bad(
         `GIF terlalu besar (${fmtBytes(orig)}). Maksimal ${LIMITS.gifMB} MB.`,
@@ -383,6 +467,16 @@ async function processMedia(blob, maxDim = 1600) {
       orig,
       duration: g.dur,
     };
+  }
+  if (orig <= 200 * MB && window.MediaRecorder) {
+    const info = orig > LIMITS.videoMB * MB ? null : await probeVideo(blob);
+    if (!info || info.dur > LIMITS.videoSec + 0.5) {
+      const cut = await trimVideo(blob).catch(() => null);
+      if (cut && cut.size <= LIMITS.videoMB * MB) {
+        toast("Video dipotong otomatis (tanpa suara).", 5000);
+        return processMedia(cut, maxDim);
+      }
+    }
   }
   if (orig > LIMITS.videoMB * MB)
     throw bad(
@@ -642,7 +736,7 @@ function renderCal() {
     m = view.getMonth();
   const byDay = {};
   events.forEach((e) => (byDay[keyOf(new Date(e.date))] ||= []).push(e));
-  const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+  const offset = new Date(y, m, 1).getDay();
   const today = keyOf(new Date());
   let cells = "";
   for (let i = 0; i < 42; i++) {
@@ -653,12 +747,12 @@ function renderCal() {
     const style = ph
       ? `style="background-image:linear-gradient(rgba(10,14,30,.3),rgba(10,14,30,.55)),url(${urls.get(ph.id)})"`
       : "";
-    cells += `<button class="day ${d.getMonth() !== m ? "other" : ""} ${k === today ? "today" : ""} ${list.length ? "has" : ""} ${ph ? "photo" : ""}" data-act="day" data-date="${k}" ${style} title="${esc(list.map((e) => e.title).join(", ") || "Tambah acara")}">${d.getDate()}${list.length > 1 ? `<span class="n">${list.length}</span>` : ""}</button>`;
+    cells += `<button class="day ${d.getDay() === 0 ? "sun" : d.getDay() === 5 ? "fri" : ""} ${d.getMonth() !== m ? "other" : ""} ${k === today ? "today" : ""} ${list.length ? "has" : ""} ${ph ? "photo" : ""}" data-act="day" data-date="${k}" ${style} title="${esc(list.map((e) => e.title).join(", ") || "Tambah acara")}">${d.getDate()}${list.length > 1 ? `<span class="n">${list.length}</span>` : ""}</button>`;
   }
   $("#cal").innerHTML = `<div class="cal-head">
     <div class="cal-title">${view.toLocaleDateString("id-ID", { month: "long", year: "numeric" })}</div>
     <div class="cal-nav"><button data-act="prev" aria-label="Bulan sebelumnya">‹</button><button data-act="today">Hari ini</button><button data-act="next" aria-label="Bulan berikutnya">›</button></div></div>
-    <div class="dow">${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((s) => `<span>${s}</span>`).join("")}</div>
+    <div class="dow">${["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map((s) => `<span>${s}</span>`).join("")}</div>
     <div class="days">${cells}</div>`;
   const inMonth = events
     .filter((e) => {
@@ -885,10 +979,10 @@ $("#form").addEventListener("submit", async (ev) => {
   }
   try {
     await dbPut(item);
-    await pushSchedule(item);
     dlg.close();
     await reload();
-    toast("Acara tersimpan");
+    toast("Acara tersimpan", 7000, { label: "Ke kalender HP", run: () => document.dispatchEvent(new CustomEvent("ics", { detail: item })) });
+    pushSchedule(item);
   } catch {
     toast("Gagal menyimpan. Coba lagi.");
   }
@@ -1099,13 +1193,11 @@ const icsTrigger = (m) =>
     : m % 60 === 0
       ? `-PT${m / 60}H`
       : `-PT${m}M`;
-$("#icsBtn").onclick = () => {
-  const title = $("#fName").value.trim();
-  const val = $("#fDate").value;
+function saveIcs(title, val, note, rems, id) {
+  title = title.trim();
   if (!title || !val) return toast("Isi nama dan tanggal acara dulu.");
   const start = new Date(val);
-  const note = $("#fNote").value.trim();
-  const alarms = [...remDraft]
+  const alarms = [...rems]
     .sort((a, b) => a - b)
     .flatMap((m) => [
       "BEGIN:VALARM",
@@ -1120,7 +1212,7 @@ $("#icsBtn").onclick = () => {
     "PRODID:-//Acedyra//ID",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
-    `UID:${editing ? editing.id : Date.now()}@acedyra`,
+    `UID:${id}@acedyra`,
     `DTSTAMP:${icsDate(new Date())}`,
     `DTSTART:${icsDate(start)}`,
     `DTEND:${icsDate(new Date(start.getTime() + 36e5))}`,
@@ -1146,11 +1238,16 @@ $("#icsBtn").onclick = () => {
     "File kalender diunduh. Buka file itu untuk menambahkannya ke kalender HP.",
     5000,
   );
-};
+}
+$("#icsBtn").onclick = () =>
+  saveIcs($("#fName").value, $("#fDate").value, $("#fNote").value.trim(), remDraft, editing ? editing.id : Date.now());
+document.addEventListener("ics", ({ detail: e }) => saveIcs(e.title, e.date, e.note, e.reminders, e.id));
 
 /* ---------- aksi di acara: hapus ke sampah, pulihkan, kartu ---------- */
 async function trashEvent(e) {
-  await pushCancel(e);
+  const old = { pushIds: e.pushIds };
+  e.pushIds = [];
+  pushQueue(() => pushCancel(old));
   e.deletedAt = Date.now();
   await dbPut(e);
   await reload();
@@ -1162,7 +1259,7 @@ async function trashEvent(e) {
 async function restoreEvent(e) {
   delete e.deletedAt;
   await dbPut(e);
-  await pushSchedule(e);
+  pushSchedule(e);
   await reload();
   toast("Acara dipulihkan");
 }
@@ -1806,7 +1903,7 @@ function renderNav() {
     .join("");
   const toggle =
     style === "ball" || style === "circular"
-      ? `<button type="button" class="nav-toggle" aria-label="Buka navigasi" aria-expanded="false">${svg('<path d="M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z" />')}</button>`
+      ? `<button type="button" class="nav-toggle" aria-label="Buka navigasi" aria-expanded="false">${svg('<path d="M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z" />').replace("<svg", '<svg class="i-dice"')}${svg('<path d="M6 6l12 12M18 6L6 18" />').replace("<svg", '<svg class="i-x"')}</button>`
       : "";
   nav.innerHTML = `<div class="nav-items">${items}</div>${toggle}`;
   if (style === "circular") {
@@ -2057,7 +2154,7 @@ function renderMenuRows() {
     .filter((r) => !r.hide)
     .map(
       (r) =>
-        `<button type="button" class="mrow" data-go="${r.id}"><span class="mi">${svg(MENU_ICONS[r.id])}</span><span class="mt">${r.title}<small>${esc(r.sub)}</small></span>${r.badge ? `<span class="badge">${r.badge}</span>` : ""}<span class="chev">›</span></button>`,
+        `${({ look: "Tampilan", notif: "Acara & pengingat", data: "Data & aplikasi", info: "Tentang" })[r.id] ? `<h3 class="mh">${({ look: "Tampilan", notif: "Acara & pengingat", data: "Data & aplikasi", info: "Tentang" })[r.id]}</h3>` : ""}<button type="button" class="mrow" data-go="${r.id}"><span class="mi">${svg(MENU_ICONS[r.id])}</span><span class="mt">${r.title}<small>${esc(r.sub)}</small></span>${r.badge ? `<span class="badge">${r.badge}</span>` : ""}<span class="chev">›</span></button>`,
     )
     .join("");
 }
@@ -2275,7 +2372,7 @@ async function runCheck() {
       .join("") +
     (rows.every((r) => r[0])
       ? "<li>Semuanya siap.</li>"
-      : "<li>Yang bertanda ✗ belum terunggah ke Vercel. Deploy ulang dari folder yang lengkap.</li>");
+      : "<li>Yang bertanda ✗ belum siap. Muat ulang aplikasi saat online.</li>");
 }
 $("#chkAgain").onclick = runCheck;
 
@@ -2658,7 +2755,7 @@ async function pushEnable() {
   const cfg = pushCfg && pushCfg.enabled ? pushCfg : await loadPushCfg();
   if (!cfg.enabled)
     throw bad(
-      "Server notifikasi belum siap. Ikuti panduan di bawah, lalu deploy ulang.",
+      "Notifikasi latar belum tersedia. Gunakan kalender HP sebagai pengingat.",
     );
   if (Notification.permission === "default")
     await Notification.requestPermission();
@@ -2692,7 +2789,13 @@ async function pushDisable() {
 async function pushSyncAll() {
   for (const e of events) await pushSchedule(e);
 }
-async function pushSchedule(e) {
+let pushChain = Promise.resolve();
+const pushQueue = (job) => (pushChain = pushChain.then(job).catch(() => {}));
+const pushSchedule = (e) => pushQueue(() => pushScheduleNow(e));
+async function pushScheduleNow(e) {
+  // baca ulang: acara bisa sudah dihapus atau diubah selagi antre
+  e = events.find((x) => x.id === e.id);
+  if (!e) return;
   if (!settings.push || !e.reminders || !e.reminders.length) return;
   const t = new Date(e.date).getTime();
   if (!(t > Date.now())) return;
@@ -2709,8 +2812,11 @@ async function pushSchedule(e) {
       reminders: e.reminders,
     });
     if (!r.ok) throw new Error("HTTP " + r.status);
-    e.pushIds = (await r.json()).ids || [];
-    await dbPut(e);
+    const ids = (await r.json()).ids || [];
+    const now = events.find((x) => x.id === e.id);
+    if (!now) return void (await pushCancel({ pushIds: ids }));
+    now.pushIds = ids;
+    await dbPut(now);
   } catch (err) {
     console.warn("Jadwal notifikasi latar gagal", err);
   }
@@ -2745,16 +2851,16 @@ async function renderPush() {
     return;
   }
   btn.hidden = false;
-  st.textContent = "Memeriksa server notifikasi…";
+  st.textContent = "Memeriksa notifikasi…";
   const cfg = pushCfg || (await loadPushCfg());
   const sub = await pushSub().catch(() => null);
   if (!cfg.enabled) {
     st.textContent =
       cfg.reason === "noserver"
-        ? "Server notifikasi tidak ditemukan. Fitur ini hanya jalan bila aplikasi dibuka dari alamat Vercel-mu."
+        ? "Notifikasi latar belum tersedia di alamat ini."
         : cfg.reason === "offline"
           ? "Kamu sedang offline."
-          : "Server notifikasi belum diatur. Ikuti panduan di bawah, lalu deploy ulang.";
+          : "Notifikasi latar belum tersedia. Gunakan kalender HP sebagai pengingat.";
     btn.textContent = "Periksa lagi";
     off.hidden = true;
   } else if (settings.push && sub) {
@@ -2762,7 +2868,7 @@ async function renderPush() {
     btn.textContent = "Sinkronkan ulang pengingat";
     off.hidden = false;
   } else {
-    st.textContent = "Server siap. Ketuk tombol untuk mengaktifkan.";
+    st.textContent = "Siap. Ketuk tombol untuk mengaktifkan.";
     btn.textContent = "Aktifkan notifikasi latar";
     off.hidden = true;
   }
@@ -2819,3 +2925,102 @@ openDB()
     $("#main").innerHTML =
       '<div class="empty"><h2>Penyimpanan tidak tersedia</h2><p>Buka lewat https atau http://localhost, dan bukan dari mode privat.</p></div>';
   });
+
+/* ---------- template acara ---------- */
+function templates() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const y = today.getFullYear();
+  const next = (fn) => [fn(y), fn(y + 1)].find((d) => d >= today);
+  const fixed = (m, d) => next((yy) => new Date(yy, m - 1, d));
+  const easter = (yy) => {
+    const a = yy % 19, b = Math.floor(yy / 100), c = yy % 100;
+    const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+    const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+    return new Date(yy, Math.floor(n / 31) - 1, (n % 31) + 1);
+  };
+  const fmt = new Intl.DateTimeFormat("en-u-ca-islamic-civil", { month: "numeric", day: "numeric" });
+  const hijri = (m, d) => {
+    for (let i = 0; i < 400; i++) {
+      const x = new Date(y, today.getMonth(), today.getDate() + i, 12);
+      const p = Object.fromEntries(fmt.formatToParts(x).map((q) => [q.type, +q.value]));
+      if (p.month === m && p.day === d) return x;
+    }
+  };
+  const imlek = [[2027, 1, 6], [2028, 0, 26], [2029, 1, 13], [2030, 1, 3]]
+    .map((v) => new Date(...v))
+    .find((d) => d >= today);
+  return [
+    ["Tahun Baru", fixed(1, 1)],
+    ["Imlek", imlek],
+    ["Valentine", fixed(2, 14)],
+    ["Isra Mikraj (perkiraan)", hijri(7, 27)],
+    ["Awal Ramadan (perkiraan)", hijri(9, 1)],
+    ["Idul Fitri (perkiraan)", hijri(10, 1)],
+    ["Idul Adha (perkiraan)", hijri(12, 10)],
+    ["Paskah", next(easter)],
+    ["Hari Kemerdekaan", fixed(8, 17)],
+    ["Natal", fixed(12, 25)],
+    ["Akhir pekan", new Date(y, today.getMonth(), today.getDate() + ((6 - today.getDay() + 7) % 7 || 7))],
+  ].filter((t) => t[1]);
+}
+$("#fTpl").innerHTML =
+  '<option value="">Pilih (opsional)</option>' +
+  templates().map((t, i) => `<option value="${i}">${t[0]}</option>`).join("");
+$("#fTpl").onchange = (ev) => {
+  const t = templates()[ev.target.value];
+  if (!t || ev.target.value === "") return;
+  $("#fName").value = t[0].replace(" (perkiraan)", "");
+  $("#fDate").value = localInput(new Date(new Date(t[1]).setHours(9, 0, 0, 0)));
+};
+$("#form").addEventListener("reset", () => ($("#fTpl").value = ""));
+dlg.addEventListener("close", () => ($("#fTpl").value = ""));
+
+/* ---------- navbar layar lebar ---------- */
+document.querySelectorAll("[data-go-nav]").forEach((b) => {
+  b.onclick = () => $(`#nav [data-nav="${b.dataset.goNav}"]`)?.click();
+});
+
+/* ---------- posisi bilah vertikal ---------- */
+function applyVpos() {
+  document.documentElement.dataset.vpos = settings.vpos || "mid";
+  $$("#vpos .chip").forEach((c) => c.classList.toggle("on", c.dataset.v === (settings.vpos || "mid")));
+}
+$("#vpos").onclick = (ev) => {
+  const c = ev.target.closest(".chip");
+  if (!c) return;
+  settings.vpos = c.dataset.v;
+  saveSettings();
+  applyVpos();
+};
+applyVpos();
+
+/* ---------- pratinjau blur ---------- */
+for (const el of [$("#blurPanel"), $("#blurBg")]) {
+  el.addEventListener("pointerdown", () => {
+    el.closest("label, div").classList.add("peek-keep");
+    document.body.classList.add("peek");
+  });
+  for (const ev of ["pointerup", "pointercancel", "change", "blur"])
+    el.addEventListener(ev, () => {
+      document.body.classList.remove("peek");
+      $$(".peek-keep").forEach((k) => k.classList.remove("peek-keep"));
+    });
+}
+
+/* ---------- titik "belum dilihat" ---------- */
+function markDots() {
+  const unseen = {
+    menu: localStorage.getItem("acedyra-seen-log") !== APP_FALLBACK_VERSION || updateAvailable(),
+    add: localStorage.getItem("acedyra-seen-tpl") !== "1",
+  };
+  for (const k in unseen)
+    $$(`[data-nav="${k}"], [data-act="${k === "add" ? "new" : k}"]`).forEach((b) => b.classList.toggle("dot", !!unseen[k]));
+}
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest('[data-go="log"]')) localStorage.setItem("acedyra-seen-log", APP_FALLBACK_VERSION);
+  if (ev.target.closest('[data-nav="add"], [data-act="new"]')) localStorage.setItem("acedyra-seen-tpl", "1");
+  setTimeout(markDots, 0);
+}, true);
+setTimeout(markDots, 500);

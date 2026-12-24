@@ -1759,3 +1759,32 @@ details.howto code {
   background: rgba(127, 127, 127, 0.2);
   overflow-wrap: anywhere;
 }
+
+.day.sun, .dow span:first-child { color: #e5484d !important; }
+.day.fri, .dow span:nth-child(6) { color: #1f9d55 !important; }
+.day.photo.sun { color: #ff9a9d !important; }
+.day.photo.fri { color: #8df0b4 !important; }
+.nav-toggle .i-x, .nav.open .nav-toggle .i-dice { display: none; }
+.nav.open .nav-toggle .i-x { display: block; }
+
+html[data-nav="left"] .wrap { padding-left: 16px; }
+html[data-nav="right"] .wrap { padding-right: 16px; }
+html[data-vpos="top"] .nav[data-layout="left"], html[data-vpos="top"] .nav[data-layout="right"] { top: calc(76px + env(safe-area-inset-top, 0px)); transform: none; }
+html[data-vpos="bottom"] .nav[data-layout="left"], html[data-vpos="bottom"] .nav[data-layout="right"] { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: none; }
+@media (min-width: 980px) {
+  html[data-nav] .nav, .mrow[data-go="layout"] { display: none !important; }
+  html[data-nav] .appbar-actions { display: flex; }
+  html[data-nav] .appbar-in { justify-content: space-between; }
+}
+[data-nav].dot, [data-act].dot { position: relative; }
+.dot::after { content: ""; position: absolute; top: 5px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #e5484d; }
+body.peek #menuScreen { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.peek #menuScreen * { visibility: hidden; background: transparent; }
+body.peek #menuScreen .peek-keep, body.peek #menuScreen .peek-keep * { visibility: visible; }
+#toast { width: max-content; max-width: calc(100vw - 32px); } #toastAct { white-space: nowrap; }
+button svg, .rem svg, .mi svg, a svg { filter: drop-shadow(0 1px 0 #ffffff80) drop-shadow(0 2px 1px #00000059); }
+@media (prefers-reduced-motion: no-preference) {
+  .hero, .empty, .style-card, .opts > *, #toast.show .btn { animation: in .35s ease both; }
+  a, .day, summary, .opts > * { transition: transform .15s, filter .15s; }
+  .day:active, a:active { scale: .94; }
+}
