@@ -1,5 +1,8 @@
 /* POST /api/push-schedule: menjadwalkan notifikasi untuk satu acara lewat QStash.
    Body: { subscription, eventId, title, start (ms), whenText, reminders: [menit sebelum acara] } */
+/* ==================================================================
+   DEPENDENSI
+   ================================================================== */
 const { json, readJson, publicBase } = require("./_lib/http");
 const { configured, publish } = require("./_lib/qstash");
 
@@ -14,6 +17,9 @@ const label = (m) =>
       ? `${m / 60} jam`
       : `${m} menit`;
 
+/* ==================================================================
+   LOGIKA UTAMA
+   ================================================================== */
 function validSub(s) {
   if (!s || typeof s.endpoint !== "string" || s.endpoint.length > 1000)
     return false;

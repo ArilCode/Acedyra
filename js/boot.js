@@ -1,4 +1,7 @@
 /* Dijalankan di <head> sebelum halaman digambar, supaya gaya dan mode tersimpan langsung terpasang tanpa kedipan. */
+/* ==================================================================
+   TAMPILAN AWAL SEBELUM HALAMAN DIGAMBAR
+   ================================================================== */
 var SETTINGS_KEY = "acedyra.settings";
 
 /* mode: "light" | "dark" | "system" | "time". Hasilnya selalu "light" atau "dark". */

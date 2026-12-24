@@ -1,12 +1,18 @@
 /* GET /api/media?url=...&mode=auto|image
    Mengambil foto, GIF, atau video dari sebuah link lalu mengalirkannya ke aplikasi (satu asal, jadi tanpa masalah CORS). */
+/* ==================================================================
+   DEPENDENSI
+   ================================================================== */
 const { Readable } = require("node:stream");
-const { safeFetch, userError } = require("./_lib/safe-fetch");
+const { safeFetch } = require("./_lib/safe-fetch");
 const { resolveMedia, UA_WEB } = require("./_lib/resolve");
 const { json } = require("./_lib/http");
 
 const MAX_BYTES = 13 * 1024 * 1024; // sama dengan batas di aplikasi (12 MB + sedikit ruang)
 
+/* ==================================================================
+   LOGIKA UTAMA
+   ================================================================== */
 module.exports = async function handler(req, res) {
   try {
     if (req.method !== "GET")

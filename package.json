@@ -1,6 +1,6 @@
 {
   "name": "acedyra",
-  "version": "7.1.1",
+  "version": "5.1.2",
   "private": true,
   "description": "Acedyra: hitung mundur acara. File di folder api/ berjalan sebagai Vercel Functions.",
   "engines": {

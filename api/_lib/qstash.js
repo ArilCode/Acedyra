@@ -1,4 +1,7 @@
 /* Pembantu QStash (Upstash): menjadwalkan pesan, membatalkan, dan memeriksa tanda tangan panggilan balik. */
+/* ==================================================================
+   DEPENDENSI
+   ================================================================== */
 const crypto = require("node:crypto");
 
 const base = () =>
@@ -14,6 +17,9 @@ const configured = () =>
   );
 
 // notBeforeSec: waktu unix (detik). Dipotong maksimal 6 hari dari sekarang.
+/* ==================================================================
+   LOGIKA UTAMA
+   ================================================================== */
 async function publish(destination, body, notBeforeSec) {
   const nowSec = Math.floor(Date.now() / 1000);
   const when = Math.min(Math.max(notBeforeSec, nowSec), nowSec + SIX_DAYS);

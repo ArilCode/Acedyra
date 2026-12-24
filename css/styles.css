@@ -20,7 +20,9 @@
   font-display: swap;
 }
 
-/* ---------- dasar ---------- */
+/* ==================================================================
+   DASAR
+   ================================================================== */
 * {
   box-sizing: border-box;
 }
@@ -114,7 +116,9 @@ small {
   color: var(--muted);
 }
 
-/* ---------- navbar atas ---------- */
+/* ==================================================================
+   NAVBAR ATAS
+   ================================================================== */
 .appbar {
   position: sticky;
   top: 0;
@@ -168,7 +172,9 @@ small {
   }
 }
 
-/* ---------- tombol ---------- */
+/* ==================================================================
+   TOMBOL
+   ================================================================== */
 .btn {
   position: relative;
   border: 0;
@@ -231,7 +237,9 @@ small {
   stroke-linejoin: round;
 }
 
-/* ---------- tata letak halaman ---------- */
+/* ==================================================================
+   TATA LETAK HALAMAN
+   ================================================================== */
 .wrap {
   max-width: 1180px;
   margin: 0 auto;
@@ -253,7 +261,9 @@ html[data-nav="left"] .wrap {
   padding-left: 84px;
 }
 
-/* ---------- hero (acara terdekat) ---------- */
+/* ==================================================================
+   HERO (ACARA TERDEKAT)
+   ================================================================== */
 .cover {
   position: relative;
   overflow: hidden;
@@ -408,7 +418,9 @@ html[data-nav="left"] .wrap {
   box-shadow: var(--sh-act-pri);
 }
 
-/* ---------- kartu acara ---------- */
+/* ==================================================================
+   KARTU ACARA
+   ================================================================== */
 .sec-title {
   font-size: 20px;
   font-weight: 600;
@@ -515,7 +527,9 @@ html[data-nav="left"] .wrap {
   margin: 0 0 18px;
 }
 
-/* ---------- kalender ---------- */
+/* ==================================================================
+   KALENDER
+   ================================================================== */
 .cal {
   position: relative;
   background: var(--panel);
@@ -654,7 +668,9 @@ html[data-nav="left"] .wrap {
   font-size: 14px;
 }
 
-/* ---------- navigasi (bar, bola, vertikal, melingkar) ---------- */
+/* ==================================================================
+   NAVIGASI (BAR, BOLA, VERTIKAL, MELINGKAR)
+   ================================================================== */
 .nav {
   position: fixed;
   z-index: 30;
@@ -913,7 +929,9 @@ html[data-nav="left"] .wrap {
   white-space: nowrap;
 }
 
-/* ---------- menu layar penuh ---------- */
+/* ==================================================================
+   MENU LAYAR PENUH
+   ================================================================== */
 .screen {
   position: fixed;
   inset: 0;
@@ -1282,7 +1300,9 @@ input[type="range"] {
   line-height: 1.5;
 }
 
-/* ---------- form, chip, pengingat ---------- */
+/* ==================================================================
+   FORM, CHIP, PENGINGAT
+   ================================================================== */
 dialog {
   border: var(--bw) solid var(--line);
   border-radius: var(--r);
@@ -1465,7 +1485,9 @@ textarea.in {
   font-weight: 600;
 }
 
-/* ---------- toast ---------- */
+/* ==================================================================
+   TOAST
+   ================================================================== */
 #toast {
   position: fixed;
   left: 50%;
@@ -1503,7 +1525,9 @@ textarea.in {
   padding: 2px 4px;
 }
 
-/* ---------- responsif ---------- */
+/* ==================================================================
+   RESPONSIF
+   ================================================================== */
 @media (max-width: 979px) {
   #toast {
     bottom: calc(96px + env(safe-area-inset-bottom, 0px));
@@ -1614,7 +1638,9 @@ textarea.in {
   }
 }
 
-/* ---------- tampilan Acara dan Kalender terpisah ---------- */
+/* ==================================================================
+   TAMPILAN ACARA DAN KALENDER TERPISAH
+   ================================================================== */
 html[data-view="events"] .side {
   display: none;
 }
@@ -1675,7 +1701,9 @@ html[data-view="cal"] #main {
   }
 }
 
-/* ---------- suara notifikasi, update, panduan ---------- */
+/* ==================================================================
+   SUARA NOTIFIKASI, UPDATE, PANDUAN
+   ================================================================== */
 .snd-row {
   display: flex;
   gap: 8px;
@@ -1730,61 +1758,177 @@ html[data-view="cal"] #main {
   background: var(--prog-fill-card);
   transition: width 0.25s;
 }
-details.howto {
-  position: relative;
-  padding: 12px 14px;
-  border-radius: var(--r-s);
-  background: var(--panel-2);
-  color: var(--ink);
-  border: var(--bw) solid var(--line);
-  box-shadow: var(--sh-row);
+
+.day.sun,
+.dow span:first-child {
+  color: #e5484d !important;
 }
-details.howto summary {
-  font-weight: 600;
+.day.fri,
+.dow span:nth-child(6) {
+  color: #1f9d55 !important;
+}
+.day.photo.sun {
+  color: #ff9a9d !important;
+}
+.day.photo.fri {
+  color: #8df0b4 !important;
+}
+.nav-toggle .i-x,
+.nav.open .nav-toggle .i-dice {
+  display: none;
+}
+.nav.open .nav-toggle .i-x {
+  display: block;
+}
+
+html[data-nav="left"] .wrap {
+  padding-left: 16px;
+}
+html[data-nav="right"] .wrap {
+  padding-right: 16px;
+}
+@media (min-width: 980px) {
+  html[data-nav] .nav,
+  .mrow[data-go="layout"] {
+    display: none !important;
+  }
+  html[data-nav] .appbar-actions {
+    display: flex;
+  }
+  html[data-nav] .appbar-in {
+    justify-content: space-between;
+  }
+}
+[data-nav].dot,
+[data-act].dot {
+  position: relative;
+}
+.dot::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e5484d;
+}
+body.peek #menuScreen {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.peek #menuScreen * {
+  visibility: hidden;
+  background: transparent;
+}
+body.peek #menuScreen .peek-keep,
+body.peek #menuScreen .peek-keep * {
+  visibility: visible;
+}
+#toast {
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
+#toastAct {
+  white-space: nowrap;
+}
+button svg,
+.rem svg,
+.mi svg,
+a svg {
+  filter: drop-shadow(0 1px 0 #ffffff80) drop-shadow(0 2px 1px #00000059);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero,
+  .empty,
+  .style-card,
+  .opts > *,
+  #toast.show .btn {
+    animation: in 0.35s ease backwards;
+  }
+  a,
+  .day,
+  summary,
+  .opts > * {
+    transition:
+      transform 0.15s,
+      filter 0.15s;
+  }
+  .day:active,
+  a:active {
+    scale: 0.94;
+  }
+}
+html[data-nav] .nav[data-layout="left"],
+html[data-nav] .nav[data-layout="right"] {
+  top: var(--vy, 50%);
+  bottom: auto;
+  transform: translateY(calc(-1 * var(--vy, 50%)));
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.nav.dragging {
+  opacity: 0.85;
+  scale: 1.05;
+}
+.clearable {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.clearable input {
+  flex: 1;
+  min-width: 0;
+}
+.clearable button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chip-bg);
+  color: var(--ink);
   cursor: pointer;
 }
-details.howto ol {
-  margin: 8px 0 0;
-  padding-left: 20px;
+.clearable input:placeholder-shown + button {
+  visibility: hidden;
 }
-details.howto li {
-  margin-bottom: 6px;
-  line-height: 1.5;
-  font-size: 14px;
+.cal-head {
+  flex-wrap: nowrap;
 }
-details.howto code {
-  font-size: 12.5px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(127, 127, 127, 0.2);
-  overflow-wrap: anywhere;
+.cal-title {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(16px, 4.8vw, 20px);
 }
-
-.day.sun, .dow span:first-child { color: #e5484d !important; }
-.day.fri, .dow span:nth-child(6) { color: #1f9d55 !important; }
-.day.photo.sun { color: #ff9a9d !important; }
-.day.photo.fri { color: #8df0b4 !important; }
-.nav-toggle .i-x, .nav.open .nav-toggle .i-dice { display: none; }
-.nav.open .nav-toggle .i-x { display: block; }
-
-html[data-nav="left"] .wrap { padding-left: 16px; }
-html[data-nav="right"] .wrap { padding-right: 16px; }
-html[data-vpos="top"] .nav[data-layout="left"], html[data-vpos="top"] .nav[data-layout="right"] { top: calc(76px + env(safe-area-inset-top, 0px)); transform: none; }
-html[data-vpos="bottom"] .nav[data-layout="left"], html[data-vpos="bottom"] .nav[data-layout="right"] { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: none; }
-@media (min-width: 980px) {
-  html[data-nav] .nav, .mrow[data-go="layout"] { display: none !important; }
-  html[data-nav] .appbar-actions { display: flex; }
-  html[data-nav] .appbar-in { justify-content: space-between; }
+.cal-nav {
+  flex: none;
 }
-[data-nav].dot, [data-act].dot { position: relative; }
-.dot::after { content: ""; position: absolute; top: 5px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #e5484d; }
-body.peek #menuScreen { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-body.peek #menuScreen * { visibility: hidden; background: transparent; }
-body.peek #menuScreen .peek-keep, body.peek #menuScreen .peek-keep * { visibility: visible; }
-#toast { width: max-content; max-width: calc(100vw - 32px); } #toastAct { white-space: nowrap; }
-button svg, .rem svg, .mi svg, a svg { filter: drop-shadow(0 1px 0 #ffffff80) drop-shadow(0 2px 1px #00000059); }
-@media (prefers-reduced-motion: no-preference) {
-  .hero, .empty, .style-card, .opts > *, #toast.show .btn { animation: in .35s ease both; }
-  a, .day, summary, .opts > * { transition: transform .15s, filter .15s; }
-  .day:active, a:active { scale: .94; }
+.mt.dot {
+  position: relative;
+}
+.mt.dot::after {
+  top: 4px;
+  right: 4px;
+}
+label.baru::before {
+  content: "● Baru";
+  color: #e5484d;
+  font-size: 12px;
+  font-weight: 700;
+}
+.nav:has(.tab.dot):not(.open) .nav-toggle::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e5484d;
 }

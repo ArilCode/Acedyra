@@ -1,6 +1,9 @@
 // Versi tiga angka. Angka pertama: perubahan besar. Kedua: penambahan atau perbaikan kecil. Ketiga: bug atau perubahan sangat kecil.
 // Tampilan versi di aplikasi dibaca dari baris ini, jadi naikkan angkanya setiap kali file aplikasi berubah.
-const VERSION = "acedyra-v8.4.0";
+/* ==================================================================
+   VERSI DAN DAFTAR FILE OFFLINE
+   ================================================================== */
+const VERSION = "acedyra-v5.1.2";
 
 const SHELL = [
   "./",
@@ -38,9 +41,12 @@ const SHELL = [
 // Kemajuan unduhan dikirim ke halaman supaya menu Update aplikasi bisa menampilkan progres.
 const tell = (msg) =>
   self.clients
-  .matchAll({ includeUncontrolled: true, type: "window" })
-  .then((list) => list.forEach((c) => c.postMessage(msg)));
+    .matchAll({ includeUncontrolled: true, type: "window" })
+    .then((list) => list.forEach((c) => c.postMessage(msg)));
 
+/* ==================================================================
+   PEMASANGAN DAN AKTIVASI
+   ================================================================== */
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
@@ -61,16 +67,19 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
-    .keys()
-    .then((keys) =>
-      Promise.all(
-        keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)),
-      ),
-    )
-    .then(() => self.clients.claim()),
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => self.clients.claim()),
   );
 });
 
+/* ==================================================================
+   CACHE DAN MODE OFFLINE
+   ================================================================== */
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -78,25 +87,25 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== location.origin) return;
   // API server dan pengecekan versi tidak boleh lewat cache
   if (url.pathname.includes("/api/") || url.searchParams.has("nocache")) return;
-  
+
   // Halaman: coba online dulu supaya selalu versi terbaru, lalu cadangan dari cache.
   if (request.mode === "navigate") {
-    // Hanya halaman utama yang diurus di sini. Halaman lain (misalnya vapid.html) lewat jaringan biasa,
+    // Hanya halaman utama yang diurus di sini. Halaman lain lewat jaringan biasa,
     // supaya tidak menimpa salinan offline halaman utama.
     if (!url.pathname.endsWith("/") && !url.pathname.endsWith("/index.html"))
       return;
     event.respondWith(
       fetch(request)
-      .then((response) => {
-        const copy = response.clone();
-        caches.open(VERSION).then((cache) => cache.put("./index.html", copy));
-        return response;
-      })
-      .catch(() => caches.match("./index.html")),
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(VERSION).then((cache) => cache.put("./index.html", copy));
+          return response;
+        })
+        .catch(() => caches.match("./index.html")),
     );
     return;
   }
-  
+
   // File lain (ikon, font): pakai cache, perbarui diam-diam di belakang.
   event.respondWith(
     caches.match(request).then((cached) => {
@@ -116,16 +125,18 @@ self.addEventListener("fetch", (event) => {
 
 // ---------- pengingat ----------
 // Mengetuk notifikasi membuka (atau memunculkan) aplikasi.
+/* ==================================================================
+   PENGINGAT DAN NOTIFIKASI
+   ================================================================== */
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(
     self.clients
-    .matchAll({ type: "window", includeUncontrolled: true })
-    .then((list) => {
-      for (const client of list)
-        if ("focus" in client) return client.focus();
-      return self.clients.openWindow("./");
-    }),
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((list) => {
+        for (const client of list) if ("focus" in client) return client.focus();
+        return self.clients.openWindow("./");
+      }),
   );
 });
 
@@ -164,9 +175,9 @@ async function runReminders() {
       due.forEach((m) => (fired[m] = now));
       await idbWrap(
         db
-        .transaction("events", "readwrite")
-        .objectStore("events")
-        .put({ ...e, fired }),
+          .transaction("events", "readwrite")
+          .objectStore("events")
+          .put({ ...e, fired }),
       );
       await self.registration.showNotification(e.title, {
         body: `${humanLeft(t - now)} lagi`,

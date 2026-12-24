@@ -6,6 +6,7 @@
   data-nav="bar"
   data-view="events"
 >
+  <!-- ========== METADATA DAN ASET ========== -->
   <head>
     <meta charset="utf-8" />
     <meta
@@ -58,9 +59,6 @@
       sizes="180x180"
       href="icons/apple-touch-icon-180.png"
     />
-    <link rel="mask-icon" href="icons/safari-pinned-tab.svg" color="#2B4BF2" />
-    <meta name="msapplication-config" content="browserconfig.xml" />
-    <meta name="msapplication-TileColor" content="#2B4BF2" />
     <link
       rel="apple-touch-startup-image"
       href="splash/splash-1290x2796.png"
@@ -167,6 +165,7 @@
   <body>
     <div id="bgLayer" aria-hidden="true"></div>
 
+    <!-- ========== NAVBAR ATAS ========== -->
     <header class="appbar">
       <div class="appbar-in">
         <a class="brand" href="./" aria-label="Acedyra">
@@ -198,6 +197,7 @@
       </div>
     </div>
 
+    <!-- ========== BILAH TOMBOL ========== -->
     <nav id="nav" class="nav" aria-label="Navigasi utama"></nav>
 
     <!-- Menu layar penuh -->
@@ -209,6 +209,7 @@
       aria-modal="true"
       aria-labelledby="menuTitle"
     >
+      <!-- ========== LAYAR MENU ========== -->
       <header class="screen-bar">
         <button class="icon-btn" id="menuBack" aria-label="Kembali">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -317,8 +318,9 @@
           </section>
 
           <section class="mscreen" data-screen="layout" hidden>
-            <h3 class="mh">Posisi bilah vertikal</h3>
-            <div id="vpos"><button type="button" class="chip" data-v="top">Atas</button> <button type="button" class="chip" data-v="mid">Tengah</button> <button type="button" class="chip" data-v="bottom">Bawah</button></div>
+            <p class="hint">
+              Bilah kanan atau kiri bisa dipindah: tahan sebentar, lalu geser.
+            </p>
             <h3 class="mh">Gaya letak tombol</h3>
             <div class="opts" id="navStyles"></div>
             <h3 class="mh">Urutan tombol</h3>
@@ -445,6 +447,7 @@
       </div>
     </div>
 
+    <!-- ========== FORM ACARA ========== -->
     <dialog id="dlg">
       <form id="form" method="dialog">
         <h2 id="fTitle">Tambah acara</h2>
@@ -536,11 +539,13 @@
       </form>
     </dialog>
 
+    <!-- ========== PESAN SINGKAT ========== -->
     <div id="toast" role="status">
       <span id="toastMsg"></span
       ><button type="button" id="toastAct" hidden></button>
     </div>
 
+    <!-- ========== SKRIP APLIKASI ========== -->
     <script src="js/content.js"></script>
     <script src="js/app.js"></script>
   </body>

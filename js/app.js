@@ -1,5 +1,8 @@
 /* Acedyra: logika aplikasi. Dibaca setelah content.js dan boot.js. */
 
+/* ==================================================================
+   UTILITAS DASAR
+   ================================================================== */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) =>
@@ -44,7 +47,9 @@ const hashStr = (s) => {
   return h;
 };
 
-/* ---------- penyimpanan (IndexedDB) ---------- */
+/* ==================================================================
+   PENYIMPANAN (INDEXEDDB)
+   ================================================================== */
 let db;
 const DB_NAME = "countdown-calendar"; // nama lama dipertahankan supaya data yang sudah ada tidak hilang
 const openDB = () =>
@@ -72,7 +77,9 @@ const fileGet = (k) => req(store("files", "readonly").get(k));
 const filePut = (k, v) => req(store("files", "readwrite").put(v, k));
 const fileDel = (k) => req(store("files", "readwrite").delete(k));
 
-/* ---------- pengaturan ---------- */
+/* ==================================================================
+   PENGATURAN
+   ================================================================== */
 const DEFAULTS = {
   style: "glass",
   mode: "system",
@@ -146,7 +153,9 @@ if (window.matchMedia) {
     : mq.addListener && mq.addListener(onChange);
 }
 
-/* ---------- toast ---------- */
+/* ==================================================================
+   TOAST
+   ================================================================== */
 function toast(msg, ms = 2400, action) {
   const t = $("#toast");
   $("#toastMsg").textContent = msg;
@@ -175,7 +184,9 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/* ---------- media: foto, GIF, video (acara dan latar belakang) ---------- */
+/* ==================================================================
+   MEDIA: FOTO, GIF, VIDEO (ACARA DAN LATAR BELAKANG)
+   ================================================================== */
 const bad = (msg, extra) =>
   Object.assign(new Error(msg), { user: true }, extra);
 
@@ -335,7 +346,10 @@ async function trimVideo(blob) {
     c.width = Math.round(v.videoWidth * k);
     c.height = Math.round(v.videoHeight * k);
     const x = c.getContext("2d");
-    const rec = new MediaRecorder(c.captureStream(30), { mimeType: "video/webm", videoBitsPerSecond: 4e6 });
+    const rec = new MediaRecorder(c.captureStream(30), {
+      mimeType: "video/webm",
+      videoBitsPerSecond: 4e6,
+    });
     const parts = [];
     rec.ondataavailable = (ev) => parts.push(ev.data);
     const done = new Promise((ok) => (rec.onstop = ok));
@@ -345,7 +359,12 @@ async function trimVideo(blob) {
     await new Promise((ok) => {
       const draw = () => {
         x.drawImage(v, 0, 0, c.width, c.height);
-        if (v.ended || v.currentTime >= LIMITS.videoSec - 0.1 || performance.now() - t0 > 25000) return ok();
+        if (
+          v.ended ||
+          v.currentTime >= LIMITS.videoSec - 0.1 ||
+          performance.now() - t0 > 25000
+        )
+          return ok();
         requestAnimationFrame(draw);
       };
       draw();
@@ -361,14 +380,24 @@ async function trimVideo(blob) {
 
 /* GIF panjang: putar bingkainya di kanvas lalu rekam 10 detik pertama. */
 async function trimGif(blob) {
-  const dec = new ImageDecoder({ data: await blob.arrayBuffer(), type: "image/gif" });
+  const dec = new ImageDecoder({
+    data: await blob.arrayBuffer(),
+    type: "image/gif",
+  });
   await dec.tracks.ready;
   await dec.completed;
   const c = document.createElement("canvas");
   const x = c.getContext("2d");
-  let rec, done, total = 0;
+  let rec,
+    done,
+    total = 0;
   const parts = [];
-  for (let i = 0; i < dec.tracks.selectedTrack.frameCount && total < (LIMITS.videoSec - 0.6) * 1000; i++) {
+  for (
+    let i = 0;
+    i < dec.tracks.selectedTrack.frameCount &&
+    total < (LIMITS.videoSec - 0.6) * 1000;
+    i++
+  ) {
     const { image } = await dec.decode({ frameIndex: i });
     if (!i) {
       c.width = image.displayWidth;
@@ -378,7 +407,10 @@ async function trimGif(blob) {
     const ms = Math.max(20, (image.duration || 100000) / 1000);
     image.close();
     if (!rec) {
-      rec = new MediaRecorder(c.captureStream(30), { mimeType: "video/webm", videoBitsPerSecond: 4e6 });
+      rec = new MediaRecorder(c.captureStream(30), {
+        mimeType: "video/webm",
+        videoBitsPerSecond: 4e6,
+      });
       rec.ondataavailable = (ev) => parts.push(ev.data);
       done = new Promise((ok) => (rec.onstop = ok));
       rec.start();
@@ -402,9 +434,7 @@ async function processMedia(blob, maxDim = 1600) {
   const orig = blob.size;
   if (kind === "image") {
     if (orig > 40 * MB)
-      throw bad(
-        `Foto terlalu besar (${fmtBytes(orig)}). Maksimal 40 MB.`,
-      );
+      throw bad(`Foto terlalu besar (${fmtBytes(orig)}). Maksimal 40 MB.`);
     let bmp;
     try {
       bmp = await createImageBitmap(blob);
@@ -436,7 +466,12 @@ async function processMedia(blob, maxDim = 1600) {
   }
   if (kind === "gif") {
     const long = gifInfo(await blob.arrayBuffer()).dur > LIMITS.gifSec + 0.05;
-    if ((long || orig > LIMITS.gifMB * MB) && orig <= 60 * MB && window.ImageDecoder && window.MediaRecorder) {
+    if (
+      (long || orig > LIMITS.gifMB * MB) &&
+      orig <= 60 * MB &&
+      window.ImageDecoder &&
+      window.MediaRecorder
+    ) {
       const cut = await trimGif(blob).catch(() => null);
       if (cut && cut.size <= LIMITS.videoMB * MB) {
         toast("GIF dipotong otomatis menjadi video.", 5000);
@@ -589,7 +624,9 @@ async function fetchRemote(url, mode = "auto") {
 const mediaOf = (e) =>
   e.media || (e.photo ? { kind: "image", blob: e.photo } : null);
 
-/* ---------- state ---------- */
+/* ==================================================================
+   STATE
+   ================================================================== */
 let events = [], // acara aktif
   trash = [], // acara yang dihapus (sampah)
   urls = new Map(), // gambar statis (foto, GIF, poster video) per acara
@@ -626,7 +663,9 @@ async function reload() {
   checkReminders();
 }
 
-/* ---------- tampilan ---------- */
+/* ==================================================================
+   TAMPILAN
+   ================================================================== */
 const gradIdx = (e) =>
   e.grad != null ? e.grad : hashStr(e.id) % GRADIENTS.length;
 function cover(e) {
@@ -771,7 +810,9 @@ function renderCal() {
     : "";
 }
 
-/* ---------- hitung mundur ---------- */
+/* ==================================================================
+   HITUNG MUNDUR
+   ================================================================== */
 function tick() {
   const now = Date.now();
   document.querySelectorAll("[data-cd]").forEach((el) => {
@@ -821,7 +862,9 @@ function tick() {
   });
 }
 
-/* ---------- form tambah dan ubah acara ---------- */
+/* ==================================================================
+   FORM TAMBAH DAN UBAH ACARA
+   ================================================================== */
 const dlg = $("#dlg");
 $("#mediaLimits").textContent = "Syarat unggah: " + LIMITS_TEXT;
 
@@ -981,14 +1024,20 @@ $("#form").addEventListener("submit", async (ev) => {
     await dbPut(item);
     dlg.close();
     await reload();
-    toast("Acara tersimpan", 7000, { label: "Ke kalender HP", run: () => document.dispatchEvent(new CustomEvent("ics", { detail: item })) });
+    toast("Acara tersimpan", 7000, {
+      label: "Ke kalender HP",
+      fn: () =>
+        document.dispatchEvent(new CustomEvent("ics", { detail: item })),
+    });
     pushSchedule(item);
   } catch {
     toast("Gagal menyimpan. Coba lagi.");
   }
 });
 
-/* ---------- pengingat ---------- */
+/* ==================================================================
+   PENGINGAT
+   ================================================================== */
 const PRESET_MIN = [5, 60, 1440];
 let remDraft = new Set();
 const hasNotif = () => "Notification" in window;
@@ -1240,10 +1289,20 @@ function saveIcs(title, val, note, rems, id) {
   );
 }
 $("#icsBtn").onclick = () =>
-  saveIcs($("#fName").value, $("#fDate").value, $("#fNote").value.trim(), remDraft, editing ? editing.id : Date.now());
-document.addEventListener("ics", ({ detail: e }) => saveIcs(e.title, e.date, e.note, e.reminders, e.id));
+  saveIcs(
+    $("#fName").value,
+    $("#fDate").value,
+    $("#fNote").value.trim(),
+    remDraft,
+    editing ? editing.id : Date.now(),
+  );
+document.addEventListener("ics", ({ detail: e }) =>
+  saveIcs(e.title, e.date, e.note, e.reminders, e.id),
+);
 
-/* ---------- aksi di acara: hapus ke sampah, pulihkan, kartu ---------- */
+/* ==================================================================
+   AKSI DI ACARA: HAPUS KE SAMPAH, PULIHKAN, KARTU
+   ================================================================== */
 async function trashEvent(e) {
   const old = { pushIds: e.pushIds };
   e.pushIds = [];
@@ -1259,8 +1318,8 @@ async function trashEvent(e) {
 async function restoreEvent(e) {
   delete e.deletedAt;
   await dbPut(e);
-  pushSchedule(e);
   await reload();
+  pushSchedule(e);
   toast("Acara dipulihkan");
 }
 
@@ -1298,7 +1357,9 @@ document.addEventListener("click", async (ev) => {
   }
 });
 
-/* ---------- sampah ---------- */
+/* ==================================================================
+   SAMPAH
+   ================================================================== */
 const trashLeft = (e) =>
   Math.max(
     0,
@@ -1365,7 +1426,9 @@ $("#trashEmpty").onclick = async () => {
 };
 setInterval(purgeTrash, 30 * 60 * 1000);
 
-/* ---------- kartu story (unduh dan bagikan) ---------- */
+/* ==================================================================
+   KARTU STORY (UNDUH DAN BAGIKAN)
+   ================================================================== */
 const APP_URL = new URL("./", location.href).href;
 const APP_HOST = APP_URL.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
@@ -1665,7 +1728,9 @@ async function shareCard(e) {
   toast("Kartu tersimpan dan tautan disalin. Unggah ke story-mu.", 4000);
 }
 
-/* ---------- cadangan ---------- */
+/* ==================================================================
+   CADANGAN
+   ================================================================== */
 const toDataURL = (b) =>
   new Promise((r) => {
     const f = new FileReader();
@@ -1727,7 +1792,9 @@ $("#imp").addEventListener("change", async (ev) => {
   ev.target.value = "";
 });
 
-/* ---------- latar belakang custom ---------- */
+/* ==================================================================
+   LATAR BELAKANG CUSTOM
+   ================================================================== */
 let bgMedia = null,
   bgUrl = null,
   bgPrevUrl = null;
@@ -1846,7 +1913,9 @@ $("#bgClear").onclick = async () => {
   $("#bgStatus").textContent = "Latar belakang dihapus.";
 };
 
-/* ---------- navigasi: bar, bola, vertikal, melingkar ---------- */
+/* ==================================================================
+   NAVIGASI: BAR, BOLA, VERTIKAL, MELINGKAR
+   ================================================================== */
 const NAV_ICONS = {
   main: '<circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 3h6" />',
   cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" />',
@@ -2018,7 +2087,9 @@ document.addEventListener("click", (ev) => {
     nav.classList.remove("open");
 });
 
-/* ---------- jam di atas kalender (dengan milidetik kecil) ---------- */
+/* ==================================================================
+   JAM DI ATAS KALENDER (DENGAN MILIDETIK KECIL)
+   ================================================================== */
 let clockRaf = 0;
 function paintClock() {
   const d = new Date();
@@ -2051,7 +2122,9 @@ function syncClock() {
 document.addEventListener("visibilitychange", syncClock);
 window.addEventListener("resize", syncClock);
 
-/* ---------- menu layar penuh ---------- */
+/* ==================================================================
+   MENU LAYAR PENUH
+   ================================================================== */
 const MENU_ICONS = {
   look: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.2-1.6-.4-1 .2-2.4 1.6-2.4H17a4 4 0 0 0 4-4c0-5-4-10-9-10z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10.5" cy="7" r="1" /><circle cx="15" cy="7.5" r="1" />',
   bg: '<rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-8 9" />',
@@ -2078,7 +2151,7 @@ const SCREEN_TITLES = {
   trash: "Sampah",
   data: "Cadangkan & pulihkan",
   check: "Cek kesiapan aplikasi",
-  info: "Info",
+  info: "Informasi",
   log: "Perubahan log",
 };
 const isStandalone =
@@ -2137,11 +2210,11 @@ function renderMenuRows() {
     {
       id: "check",
       title: "Cek kesiapan aplikasi",
-      sub: "Manifest, ikon, font, mode offline",
+      sub: "Pastikan aplikasi siap dipakai offline",
     },
     {
       id: "info",
-      title: "Info",
+      title: "Informasi",
       sub: "Kegunaan, cara pakai, keamanan, inspirasi",
     },
     {
@@ -2154,7 +2227,7 @@ function renderMenuRows() {
     .filter((r) => !r.hide)
     .map(
       (r) =>
-        `${({ look: "Tampilan", notif: "Acara & pengingat", data: "Data & aplikasi", info: "Tentang" })[r.id] ? `<h3 class="mh">${({ look: "Tampilan", notif: "Acara & pengingat", data: "Data & aplikasi", info: "Tentang" })[r.id]}</h3>` : ""}<button type="button" class="mrow" data-go="${r.id}"><span class="mi">${svg(MENU_ICONS[r.id])}</span><span class="mt">${r.title}<small>${esc(r.sub)}</small></span>${r.badge ? `<span class="badge">${r.badge}</span>` : ""}<span class="chev">›</span></button>`,
+        `${{ look: "Tampilan", notif: "Acara & pengingat", data: "Data & aplikasi", info: "Tentang" }[r.id] ? `<h3 class="mh">${{ look: "Tampilan", notif: "Acara & pengingat", data: "Data & aplikasi", info: "Tentang" }[r.id]}</h3>` : ""}<button type="button" class="mrow" data-go="${r.id}"><span class="mi">${svg(MENU_ICONS[r.id])}</span><span class="mt">${r.title}<small>${esc(r.sub)}</small></span>${r.badge ? `<span class="badge">${r.badge}</span>` : ""}<span class="chev">›</span></button>`,
     )
     .join("");
 }
@@ -2212,7 +2285,9 @@ $("#menuRows").addEventListener("click", (ev) => {
   else showScreen(b.dataset.go);
 });
 
-/* --- layar: gaya & tampilan --- */
+/* ==================================================================
+   LAYAR: GAYA & TAMPILAN
+   ================================================================== */
 function renderLook() {
   $("#styleGrid").innerHTML = STYLES.map(
     (s) =>
@@ -2268,7 +2343,9 @@ $("#blurReset").onclick = () => {
   renderLook();
 };
 
-/* --- layar: tata letak tombol --- */
+/* ==================================================================
+   LAYAR: TATA LETAK TOMBOL
+   ================================================================== */
 function renderLayoutScreen() {
   $("#navStyles").innerHTML = NAV_STYLES.map(
     (s) =>
@@ -2309,7 +2386,9 @@ $("#navReset").onclick = () => {
   layoutChanged();
 };
 
-/* --- layar: info dan perubahan log --- */
+/* ==================================================================
+   LAYAR: INFO DAN PERUBAHAN LOG
+   ================================================================== */
 function renderInfo() {
   $("#infoBody").innerHTML = INFO.map((s) => {
     const list = s.steps
@@ -2325,7 +2404,9 @@ function renderLog() {
   ).join("");
 }
 
-/* --- layar: cek kesiapan --- */
+/* ==================================================================
+   LAYAR: CEK KESIAPAN
+   ================================================================== */
 async function runCheck() {
   const list = $("#chk");
   list.innerHTML = "<li>Memeriksa…</li>";
@@ -2376,7 +2457,9 @@ async function runCheck() {
 }
 $("#chkAgain").onclick = runCheck;
 
-/* ---------- versi: mengikuti service worker (sw.js v7 menjadi V7.0.0) ---------- */
+/* ==================================================================
+   VERSI: MENGIKUTI SERVICE WORKER (SW.JS V7 MENJADI V7.0.0)
+   ================================================================== */
 async function loadVersion() {
   try {
     const v = parseVer(
@@ -2391,7 +2474,9 @@ async function loadVersion() {
   renderMenuRows();
 }
 
-/* ---------- PWA ---------- */
+/* ==================================================================
+   PWA
+   ================================================================== */
 let installEvent = null;
 window.addEventListener("beforeinstallprompt", (ev) => {
   ev.preventDefault();
@@ -2432,7 +2517,9 @@ function handleShortcut() {
   }
 }
 
-/* ---------- suara notifikasi ---------- */
+/* ==================================================================
+   SUARA NOTIFIKASI
+   ================================================================== */
 let audioCtx = null,
   soundMedia = null,
   soundUrl = null;
@@ -2613,7 +2700,9 @@ $("#soundFile").addEventListener("change", async (ev) => {
   }
 });
 
-/* ---------- update aplikasi ---------- */
+/* ==================================================================
+   UPDATE APLIKASI
+   ================================================================== */
 let curVer = null,
   latestVer = null,
   updating = false;
@@ -2715,7 +2804,9 @@ $("#updBtn").onclick = async () => {
   await checkUpdate();
 };
 
-/* ---------- notifikasi saat aplikasi tertutup (Web Push lewat server) ---------- */
+/* ==================================================================
+   NOTIFIKASI SAAT APLIKASI TERTUTUP (WEB PUSH LEWAT SERVER)
+   ================================================================== */
 let pushCfg = null;
 const pushSupported = () =>
   "serviceWorker" in navigator && "PushManager" in window && hasNotif();
@@ -2903,7 +2994,9 @@ function renderNotifScreen() {
   renderPush();
 }
 
-/* ---------- mulai ---------- */
+/* ==================================================================
+   MULAI
+   ================================================================== */
 applyTheme();
 renderNav();
 renderMenuRows();
@@ -2926,7 +3019,9 @@ openDB()
       '<div class="empty"><h2>Penyimpanan tidak tersedia</h2><p>Buka lewat https atau http://localhost, dan bukan dari mode privat.</p></div>';
   });
 
-/* ---------- template acara ---------- */
+/* ==================================================================
+   TEMPLATE ACARA
+   ================================================================== */
 function templates() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -2934,21 +3029,39 @@ function templates() {
   const next = (fn) => [fn(y), fn(y + 1)].find((d) => d >= today);
   const fixed = (m, d) => next((yy) => new Date(yy, m - 1, d));
   const easter = (yy) => {
-    const a = yy % 19, b = Math.floor(yy / 100), c = yy % 100;
-    const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const a = yy % 19,
+      b = Math.floor(yy / 100),
+      c = yy % 100;
+    const h =
+      (19 * a +
+        b -
+        Math.floor(b / 4) -
+        Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) +
+        15) %
+      30;
     const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
     const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
     return new Date(yy, Math.floor(n / 31) - 1, (n % 31) + 1);
   };
-  const fmt = new Intl.DateTimeFormat("en-u-ca-islamic-civil", { month: "numeric", day: "numeric" });
+  const fmt = new Intl.DateTimeFormat("en-u-ca-islamic-civil", {
+    month: "numeric",
+    day: "numeric",
+  });
   const hijri = (m, d) => {
     for (let i = 0; i < 400; i++) {
       const x = new Date(y, today.getMonth(), today.getDate() + i, 12);
-      const p = Object.fromEntries(fmt.formatToParts(x).map((q) => [q.type, +q.value]));
+      const p = Object.fromEntries(
+        fmt.formatToParts(x).map((q) => [q.type, +q.value]),
+      );
       if (p.month === m && p.day === d) return x;
     }
   };
-  const imlek = [[2027, 1, 6], [2028, 0, 26], [2029, 1, 13], [2030, 1, 3]]
+  const imlek = [
+    [2027, 1, 6],
+    [2028, 0, 26],
+    [2029, 1, 13],
+    [2030, 1, 3],
+  ]
     .map((v) => new Date(...v))
     .find((d) => d >= today);
   return [
@@ -2962,12 +3075,21 @@ function templates() {
     ["Paskah", next(easter)],
     ["Hari Kemerdekaan", fixed(8, 17)],
     ["Natal", fixed(12, 25)],
-    ["Akhir pekan", new Date(y, today.getMonth(), today.getDate() + ((6 - today.getDay() + 7) % 7 || 7))],
+    [
+      "Akhir pekan",
+      new Date(
+        y,
+        today.getMonth(),
+        today.getDate() + ((6 - today.getDay() + 7) % 7 || 7),
+      ),
+    ],
   ].filter((t) => t[1]);
 }
 $("#fTpl").innerHTML =
   '<option value="">Pilih (opsional)</option>' +
-  templates().map((t, i) => `<option value="${i}">${t[0]}</option>`).join("");
+  templates()
+    .map((t, i) => `<option value="${i}">${t[0]}</option>`)
+    .join("");
 $("#fTpl").onchange = (ev) => {
   const t = templates()[ev.target.value];
   if (!t || ev.target.value === "") return;
@@ -2977,26 +3099,109 @@ $("#fTpl").onchange = (ev) => {
 $("#form").addEventListener("reset", () => ($("#fTpl").value = ""));
 dlg.addEventListener("close", () => ($("#fTpl").value = ""));
 
-/* ---------- navbar layar lebar ---------- */
+/* ==================================================================
+   NAVBAR LAYAR LEBAR
+   ================================================================== */
 document.querySelectorAll("[data-go-nav]").forEach((b) => {
   b.onclick = () => $(`#nav [data-nav="${b.dataset.goNav}"]`)?.click();
 });
 
-/* ---------- posisi bilah vertikal ---------- */
-function applyVpos() {
-  document.documentElement.dataset.vpos = settings.vpos || "mid";
-  $$("#vpos .chip").forEach((c) => c.classList.toggle("on", c.dataset.v === (settings.vpos || "mid")));
-}
-$("#vpos").onclick = (ev) => {
-  const c = ev.target.closest(".chip");
-  if (!c) return;
-  settings.vpos = c.dataset.v;
-  saveSettings();
-  applyVpos();
-};
-applyVpos();
+/* ==================================================================
+   BILAH VERTIKAL: TAHAN LALU GESER
+   ================================================================== */
+(() => {
+  const nav = $("#nav"),
+    root = document.documentElement;
+  const vertical = () =>
+    settings.navStyle === "left" || settings.navStyle === "right";
+  let timer,
+    drag = false,
+    start,
+    offset,
+    moved = false;
+  const place = (f) => root.style.setProperty("--vy", `${f * 100}%`);
+  place(settings.vfrac ?? 0.5);
+  nav.addEventListener("pointerdown", (ev) => {
+    if (!vertical()) return;
+    moved = false;
+    start = [ev.clientX, ev.clientY];
+    offset = ev.clientY - nav.getBoundingClientRect().top;
+    timer = setTimeout(() => {
+      drag = moved = true;
+      nav.classList.add("dragging");
+      navigator.vibrate?.(20);
+    }, 350);
+  });
+  addEventListener("pointermove", (ev) => {
+    if (!drag) {
+      if (
+        start &&
+        Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) > 10
+      )
+        clearTimeout(timer);
+      return;
+    }
+    const room = innerHeight - nav.offsetHeight;
+    settings.vfrac = Math.min(
+      1,
+      Math.max(0, (ev.clientY - offset) / (room || 1)),
+    );
+    place(settings.vfrac);
+    const side = ev.clientX < innerWidth / 2 ? "left" : "right";
+    if (side !== settings.navStyle) {
+      settings.navStyle = root.dataset.nav = side;
+      nav.dataset.layout = side;
+    }
+  });
+  const end = () => {
+    clearTimeout(timer);
+    start = null;
+    if (!drag) return;
+    drag = false;
+    nav.classList.remove("dragging");
+    saveSettings();
+  };
+  addEventListener("pointerup", end);
+  addEventListener("pointercancel", end);
+  nav.addEventListener(
+    "click",
+    (ev) => {
+      if (moved) {
+        ev.stopPropagation();
+        ev.preventDefault();
+        moved = false;
+      }
+    },
+    true,
+  );
+  nav.addEventListener(
+    "contextmenu",
+    (ev) => vertical() && ev.preventDefault(),
+  );
+})();
 
-/* ---------- pratinjau blur ---------- */
+/* ==================================================================
+   TOMBOL HAPUS ISI LINK
+   ================================================================== */
+for (const input of [$("#fLink"), $("#bgLink")]) {
+  const wrap = document.createElement("span");
+  wrap.className = "clearable";
+  input.before(wrap);
+  const x = document.createElement("button");
+  x.type = "button";
+  x.textContent = "✕";
+  x.setAttribute("aria-label", "Hapus link");
+  wrap.append(input, x);
+  x.onclick = () => {
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+  };
+}
+
+/* ==================================================================
+   PRATINJAU BLUR
+   ================================================================== */
 for (const el of [$("#blurPanel"), $("#blurBg")]) {
   el.addEventListener("pointerdown", () => {
     el.closest("label, div").classList.add("peek-keep");
@@ -3009,18 +3214,33 @@ for (const el of [$("#blurPanel"), $("#blurBg")]) {
     });
 }
 
-/* ---------- titik "belum dilihat" ---------- */
+/* ==================================================================
+   TITIK "BELUM DILIHAT"
+   ================================================================== */
 function markDots() {
-  const unseen = {
-    menu: localStorage.getItem("acedyra-seen-log") !== APP_FALLBACK_VERSION || updateAvailable(),
-    add: localStorage.getItem("acedyra-seen-tpl") !== "1",
-  };
-  for (const k in unseen)
-    $$(`[data-nav="${k}"], [data-act="${k === "add" ? "new" : k}"]`).forEach((b) => b.classList.toggle("dot", !!unseen[k]));
+  const newLog =
+    localStorage.getItem("acedyra-seen-log") !== APP_FALLBACK_VERSION;
+  const newTpl = localStorage.getItem("acedyra-seen-tpl") !== "1";
+  const update = updateAvailable();
+  const set = (sel, on) =>
+    $$(sel).forEach((el) => el.classList.toggle("dot", !!on));
+  set('[data-nav="menu"], [data-act="menu"]', newLog || update);
+  set('[data-nav="add"], [data-act="new"]', newTpl);
+  set('#menuRows [data-go="log"] .mt', newLog);
+  set('#menuRows [data-go="update"] .mt', update);
+  $("#fTpl").closest("label").classList.toggle("baru", newTpl);
 }
-document.addEventListener("click", (ev) => {
-  if (ev.target.closest('[data-go="log"]')) localStorage.setItem("acedyra-seen-log", APP_FALLBACK_VERSION);
-  if (ev.target.closest('[data-nav="add"], [data-act="new"]')) localStorage.setItem("acedyra-seen-tpl", "1");
-  setTimeout(markDots, 0);
-}, true);
+document.addEventListener(
+  "click",
+  (ev) => {
+    if (ev.target.closest('[data-go="log"]'))
+      localStorage.setItem("acedyra-seen-log", APP_FALLBACK_VERSION);
+    setTimeout(markDots, 0);
+  },
+  true,
+);
+dlg.addEventListener("close", () => {
+  localStorage.setItem("acedyra-seen-tpl", "1");
+  markDots();
+});
 setTimeout(markDots, 500);

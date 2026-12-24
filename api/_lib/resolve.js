@@ -1,5 +1,8 @@
 /* Mengubah link halaman (YouTube, X, TikTok, Instagram, Reddit, Pinterest, Google, dll) menjadi
    daftar kandidat alamat media. Kandidat dicoba berurutan sampai ada yang berhasil diunduh. */
+/* ==================================================================
+   DEPENDENSI
+   ================================================================== */
 const { safeFetch, readText } = require("./safe-fetch");
 
 const UA_BOT =
@@ -14,6 +17,9 @@ const stripHost = (h) =>
 const hostIs = (h, ...names) =>
   names.some((n) => h === n || h.endsWith("." + n));
 
+/* ==================================================================
+   LOGIKA UTAMA
+   ================================================================== */
 function youtubeId(u) {
   const h = stripHost(u.hostname);
   if (h === "youtu.be") return u.pathname.slice(1).split("/")[0] || null;
@@ -93,7 +99,11 @@ async function resolveMedia(input, mode = "auto", f = { safeFetch, readText }) {
     if (/^https?:/.test(img)) {
       const candidates = [{ url: img, kind: "image" }];
       const ig = ref.match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel)\/([\w-]+)/);
-      if (ig) candidates.unshift({ url: `https://www.instagram.com/p/${ig[1]}/media/?size=l`, kind: "image" });
+      if (ig)
+        candidates.unshift({
+          url: `https://www.instagram.com/p/${ig[1]}/media/?size=l`,
+          kind: "image",
+        });
       if (/^https?:/.test(ref)) {
         const page = await resolveMedia(ref, "image", f).catch(() => null);
         if (page) candidates.push(...page.candidates);

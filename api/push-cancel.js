@@ -1,7 +1,13 @@
 /* POST /api/push-cancel: membatalkan notifikasi terjadwal. Body: { ids: [messageId] } */
+/* ==================================================================
+   DEPENDENSI
+   ================================================================== */
 const { json, readJson } = require("./_lib/http");
 const { configured, cancel } = require("./_lib/qstash");
 
+/* ==================================================================
+   LOGIKA UTAMA
+   ================================================================== */
 module.exports = async function handler(req, res) {
   if (req.method !== "POST")
     return json(res, 405, { error: "Metode tidak didukung." });

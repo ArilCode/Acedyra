@@ -1,11 +1,12 @@
 /* Data statis Acedyra: gaya, batas unggah, palet gradien, info, dan perubahan log. */
 
-const APP_NAME = "Acedyra";
-const APP_FALLBACK_VERSION = "V8.4.0";
+const APP_FALLBACK_VERSION = "V5.1.2";
 
 /* Gaya tampilan. themeColor = warna bar status browser untuk mode siang / malam. */
+/* ==================================================================
+   DAFTAR GAYA TAMPILAN
+   ================================================================== */
 const STYLES = [
-  // gaya pertama tetap bawaan; gaya baru ditambahkan di akhir
   {
     id: "glass",
     name: "Liquid Glass",
@@ -62,18 +63,75 @@ const STYLES = [
     swatch: ["#008080", "#c0c0c0", "#000080"],
     themeColor: { light: "#008080", dark: "#003c3c" },
   },
-  { id: "material", name: "Material You", desc: "Krem-mint, kartu hijau limau membulat.", swatch: ["#f3f6e4", "#4f6b1f", "#cfe86a"], themeColor: { light: "#f3f6e4", dark: "#14180d" } },
-  { id: "terminal", name: "Terminal", desc: "CRT hitam, teks hijau menyala.", swatch: ["#001504", "#4dff7a", "#0a5a22"], themeColor: { light: "#001504", dark: "#000800" } },
-  { id: "handdrawn", name: "Hand-drawn", desc: "Kertas bergaris dan coretan pena.", swatch: ["#fdfbf2", "#2f55c8", "#fff07a"], themeColor: { light: "#fdfbf2", dark: "#202126" } },
-  { id: "y2k", name: "Y2K Chrome", desc: "Biru es metalik dan gel mengkilap.", swatch: ["#d9ecfb", "#0a6fe0", "#a9d6ff"], themeColor: { light: "#d9ecfb", dark: "#0b1a2e" } },
-  { id: "bauhaus", name: "Bauhaus", desc: "Bentuk geometris, merah-biru-kuning.", swatch: ["#f4ecd8", "#1f4fbf", "#f2c230"], themeColor: { light: "#f4ecd8", dark: "#171717" } },
-  { id: "pixel", name: "Pixel Art", desc: "8-bit ungu gelap, bingkai bertangga.", swatch: ["#e9ddff", "#6a2fd0", "#ffd84d"], themeColor: { light: "#e9ddff", dark: "#1b1030" } },
-  { id: "aurora", name: "Aurora Gradient", desc: "Pastel terang dengan cahaya aurora.", swatch: ["#f5f3ff", "#6a4df0", "#d8d0ff"], themeColor: { light: "#f5f3ff", dark: "#0e0c22" } },
-  { id: "vapor", name: "Vaporwave", desc: "Langit ungu, matahari retro, neon.", swatch: ["#ffd6f3", "#b0149a", "#8ff4ff"], themeColor: { light: "#ffd6f3", dark: "#1c0a3d" } },
-  { id: "manga", name: "Manga", desc: "Panel komik hitam-putih beraksen merah.", swatch: ["#ffffff", "#d5121f", "#ffd9dc"], themeColor: { light: "#ffffff", dark: "#111111" } },
+  {
+    id: "material",
+    name: "Material You",
+    desc: "Krem-mint, kartu hijau limau membulat.",
+    swatch: ["#f3f6e4", "#4f6b1f", "#cfe86a"],
+    themeColor: { light: "#f3f6e4", dark: "#14180d" },
+  },
+  {
+    id: "terminal",
+    name: "Terminal",
+    desc: "CRT hitam, teks hijau menyala.",
+    swatch: ["#001504", "#4dff7a", "#0a5a22"],
+    themeColor: { light: "#001504", dark: "#000800" },
+  },
+  {
+    id: "handdrawn",
+    name: "Hand-drawn",
+    desc: "Kertas bergaris dan coretan pena.",
+    swatch: ["#fdfbf2", "#2f55c8", "#fff07a"],
+    themeColor: { light: "#fdfbf2", dark: "#202126" },
+  },
+  {
+    id: "y2k",
+    name: "Y2K Chrome",
+    desc: "Biru es metalik dan gel mengkilap.",
+    swatch: ["#d9ecfb", "#0a6fe0", "#a9d6ff"],
+    themeColor: { light: "#d9ecfb", dark: "#0b1a2e" },
+  },
+  {
+    id: "bauhaus",
+    name: "Bauhaus",
+    desc: "Bentuk geometris, merah-biru-kuning.",
+    swatch: ["#f4ecd8", "#1f4fbf", "#f2c230"],
+    themeColor: { light: "#f4ecd8", dark: "#171717" },
+  },
+  {
+    id: "pixel",
+    name: "Pixel Art",
+    desc: "8-bit ungu gelap, bingkai bertangga.",
+    swatch: ["#e9ddff", "#6a2fd0", "#ffd84d"],
+    themeColor: { light: "#e9ddff", dark: "#1b1030" },
+  },
+  {
+    id: "aurora",
+    name: "Aurora Gradient",
+    desc: "Pastel terang dengan cahaya aurora.",
+    swatch: ["#f5f3ff", "#6a4df0", "#d8d0ff"],
+    themeColor: { light: "#f5f3ff", dark: "#0e0c22" },
+  },
+  {
+    id: "vapor",
+    name: "Vaporwave",
+    desc: "Langit ungu, matahari retro, neon.",
+    swatch: ["#ffd6f3", "#b0149a", "#8ff4ff"],
+    themeColor: { light: "#ffd6f3", dark: "#1c0a3d" },
+  },
+  {
+    id: "manga",
+    name: "Manga",
+    desc: "Panel komik hitam-putih beraksen merah.",
+    swatch: ["#ffffff", "#d5121f", "#ffd9dc"],
+    themeColor: { light: "#ffffff", dark: "#111111" },
+  },
 ];
 
 /* Syarat unggah foto, GIF, dan video (acara maupun latar belakang). */
+/* ==================================================================
+   BATAS UNGGAH MEDIA
+   ================================================================== */
 const LIMITS = {
   minLong: 640, // sisi terpanjang minimal (px)
   minShort: 360, // sisi terpendek minimal (px)
@@ -89,6 +147,9 @@ const LIMITS_TEXT =
   `Video MP4 atau WebM maksimal ${LIMITS.videoMB} MB dan ${LIMITS.videoSec} detik; yang lebih panjang dipotong otomatis (tanpa suara).`;
 
 /* Nada notifikasi bawaan. Dibuat langsung oleh browser (tanpa file), jadi ringan dan jalan offline. */
+/* ==================================================================
+   SUARA NOTIFIKASI
+   ================================================================== */
 const SOUNDS = [
   { id: "lonceng", name: "Lonceng", desc: "Dentang lembut yang menggema." },
   { id: "chime", name: "Chime", desc: "Tiga nada naik yang ceria." },
@@ -130,6 +191,9 @@ function gradientCSS(i) {
   );
 }
 
+/* ==================================================================
+   ISI MENU INFORMASI
+   ================================================================== */
 const INFO = [
   {
     title: "Kegunaan",
@@ -177,132 +241,119 @@ const INFO = [
       "Target pribadi seperti lomba lari, tahun baru, atau akhir masa kontrak.",
     ],
   },
+  {
+    title: "Kekurangan",
+    body: ["Ini hal yang perlu kamu tahu supaya tidak kaget:"],
+    steps: [
+      "Acara dan foto hanya tersimpan di HP ini. Kalau aplikasi dihapus atau data browser dibersihkan, semuanya hilang. Cadangkan secara berkala.",
+      "Acara tidak otomatis pindah atau sama di HP lain. Pakai cadangan untuk memindahkannya.",
+      "Notifikasi bisa terlambat atau tidak muncul, terutama saat tidak ada internet. Untuk acara penting, tambahkan juga ke kalender HP.",
+      "Link dari Instagram, Google, dan situs lain kadang gagal diambil. Kalau gagal, unduh fotonya lalu pilih dari galeri.",
+      "Video dan GIF panjang dipotong jadi 10 detik pertama, dan hasil potongannya tanpa suara. Di sebagian HP pemotongan tidak berjalan.",
+      "Tanggal hari raya pada template bisa berbeda dari ketetapan resmi. Periksa lagi sebelum menyimpan.",
+    ],
+  },
 ];
 
+/* ==================================================================
+   RIWAYAT PERUBAHAN
+   ================================================================== */
 const CHANGELOG = [
-  { v: "8.4.0", title: "Penyempurnaan", items: ["GIF panjang dipotong otomatis.", "Animasi dan ikon timbul diperluas."] },
-  { v: "8.3.2", title: "Perbaikan kecil", items: ["Pesan setelah menyimpan acara tidak lagi terjepit."] },
   {
-    v: "8.3.1",
-    title: "Detail gaya",
-    items: ["Bar bergelombang dan bersegmen, angka berongga, tombol khas, dan stiker hemat pada beberapa gaya."],
+    v: "5.1.2",
+    title: "Titik penanda",
+    items: ["Titik merah kini juga muncul di bagian yang dimaksud."],
   },
   {
-    v: "8.3.0",
-    title: "9 gaya baru",
+    v: "5.1.1",
+    title: "Perbaikan tampilan",
     items: [
-      "Material You, Terminal, Hand-drawn, Y2K Chrome, Bauhaus, Pixel Art, Aurora Gradient, Vaporwave, dan Manga.",
-      "Animasi saat berpindah halaman, menekan tombol, dan menggulir.",
-      "Ikon tombol dan menu tampil timbul.",
+      "Garis bingkai yang salah di menu sudah hilang.",
+      "Tombol bulan di kalender tidak lagi turun ke bawah.",
     ],
   },
   {
-    v: "8.2.0",
-    title: "Foto, video, dan ikon",
+    v: "5.1.0",
+    title: "Hapus link dan geser bilah",
     items: [
-      "Video yang terlalu panjang atau besar dipotong otomatis, dan foto besar dikecilkan.",
-      "Link hasil pencarian Google Gambar lebih sering berhasil diambil.",
-      "Ikon aplikasi lebih tajam.",
-    ],
-  },
-  {
-    v: "8.1.0",
-    title: "Template acara dan menu lebih rapi",
-    items: [
-      "Template hari besar dengan tanggal terisi otomatis.",
-      "Menu dikelompokkan, ada titik penanda, dan blur bisa dilihat langsung.",
-      "Simpan dan hapus acara lebih cepat.",
-      "Posisi bilah vertikal bisa diatur. Di layar lebar, tombol ada di navbar.",
-    ],
-  },
-  {
-    v: "8.0.0",
-    title: "Kalender dan tampilan lebih rapi",
-    items: [
-      "Kalender dimulai dari Minggu. Angka hari Minggu merah dan Jumat hijau.",
-      "Tombol bola dan melingkar berubah jadi silang saat terbuka.",
-      "Keterangan di aplikasi dibuat lebih sederhana.",
-    ],
-  },
-  {
-    v: "7.1.0",
-    title: "Perbaikan dan penambahan",
-    items: [
-      "Perbaikan tampilan: formulir tidak lagi bocor keluar dari kotaknya, teks dan ikon di Neo-Brutalism malam terbaca, dan header kalender tidak terpotong pada bilah vertikal.",
-      "Tombol Acara kini hanya menampilkan acara. Tombol Kalender hanya menampilkan kalender, dengan jam dan milidetik kecil di atasnya.",
-      "Link media bisa dari YouTube, Google, X atau Twitter, Instagram, TikTok, Facebook, Reddit, Pinterest, dan situs lain. Hasilnya bergantung pada kebijakan tiap situs, dan untuk video yang tidak bisa diunduh dipakai gambar sampulnya.",
-      "Perbaikan: link tidak lagi muncul dua kali saat membagikan kartu.",
-      "Pilihan suara notifikasi: 6 nada bawaan, senyap, bawaan perangkat, atau file audio dari perangkat.",
-      "Menu Update aplikasi: ketuk, tunggu unduhan selesai, dan aplikasi memperbarui diri otomatis.",
-      "Notifikasi saat aplikasi tertutup.",
-    ],
-  },
-  {
-    v: "7.0.0",
-    title: "Acedyra",
-    items: [
-      "Nama aplikasi menjadi Acedyra, dengan huruf judul khusus.",
-      "8 gaya tampilan: Liquid Glass, Neon, Cookies, Neumorphism, Claymorphism, Neo-Brutalism, Cyberpunk Glitch, dan Windows 95.",
-      "Mode layar: siang, malam, ikuti perangkat, atau sesuai waktu. Warna bar status ikut menyesuaikan.",
-      "Blur panel dan blur latar yang bisa diatur, serta latar belakang custom dari galeri atau link (foto, GIF, video) yang tersimpan offline.",
-      "Menu layar penuh dengan Info, Perubahan log, dan Sampah.",
-      "Foto acara bisa dari link dan tersimpan offline, plus dukungan GIF dan video. Syarat unggah ditampilkan.",
-      "Acara yang dihapus masuk Sampah, bisa dipulihkan, dan hilang permanen setelah 7 hari (bisa diatur).",
-      "Tata letak tombol: bar bawah, bola mengambang, vertikal kanan atau kiri, dan melingkar, dengan urutan yang bisa diatur.",
-      "Logo di navbar otomatis ke tengah saat tidak ada tombol. Kartu tanpa foto memakai gradien acak yang serasi.",
-    ],
-  },
-  {
-    v: "6.0.0",
-    title: "Pengingat",
-    items: [
-      "Pengingat 5 menit, 1 jam, 1 hari, atau custom per acara.",
-      "Notifikasi, tombol uji, dan pengecekan di latar belakang (jika didukung browser).",
-      "Simpan ke kalender HP (.ics) agar pengingat tetap berbunyi saat aplikasi tertutup.",
-      "Menampilkan versi dan kredit pembuat di menu.",
+      "Tombol silang untuk mengosongkan kolom link.",
+      "Bilah vertikal dipindah dengan tahan lalu geser.",
     ],
   },
   {
     v: "5.0.0",
-    title: "Liquid Glass",
+    title: "Pembaruan besar",
     items: [
-      "Seluruh tampilan diganti ke gaya liquid glass dengan latar warna lembut.",
-      "Navbar dan bilah bawah berbentuk kaca melayang.",
+      "9 gaya tampilan baru, animasi, ikon timbul, dan ikon aplikasi yang lebih tajam.",
+      "Template hari besar dengan tanggal terisi otomatis.",
+      "Kalender dimulai dari Minggu, dengan Minggu merah dan Jumat hijau.",
+      "Menu lebih rapi, ada titik penanda, dan blur bisa dilihat langsung.",
+      "Posisi bilah vertikal bisa diatur, dan tampilan layar lebar lebih lega.",
+      "Simpan dan hapus acara lebih cepat.",
+      "Video dan GIF panjang dipotong otomatis, dan foto besar dikecilkan.",
+      "Link Google Gambar lebih sering berhasil.",
+      "Menu Informasi kini menjelaskan juga kekurangan aplikasi.",
+    ],
+  },
+  {
+    v: "4.1.0",
+    title: "Link media, suara, dan update",
+    items: [
+      "Foto atau video bisa diambil dari lebih banyak situs.",
+      "Suara notifikasi bisa dipilih, termasuk dari file sendiri.",
+      "Aplikasi bisa memperbarui diri dari menu.",
+      "Notifikasi saat aplikasi tertutup.",
+      "Halaman Acara dan Kalender dipisah, serta beberapa tampilan diperbaiki.",
     ],
   },
   {
     v: "4.0.0",
-    title: "Navbar, menu, dan pemasangan aplikasi",
+    title: "Acedyra",
     items: [
-      "Navbar atas dan bilah navigasi bawah (Acara, Kalender, Tambah, Menu).",
-      "Menu berisi cadangkan, pulihkan, dan cek kesiapan aplikasi.",
-      "Set ikon lengkap untuk Android, iOS, dan Windows, serta splash screen iPhone.",
+      "Aplikasi bernama Acedyra.",
+      "8 gaya tampilan dan mode siang atau malam.",
+      "Latar belakang sendiri dan blur yang bisa diatur.",
+      "Foto, GIF, atau video pada acara.",
+      "Sampah untuk memulihkan acara yang terhapus.",
+      "Letak tombol bisa dipilih.",
     ],
+  },
+  {
+    v: "3.1.0",
+    title: "Pengingat",
+    items: ["Pengingat per acara dan simpan ke kalender HP."],
   },
   {
     v: "3.0.0",
-    title: "Perbaikan kartu",
-    items: [
-      "Kartu tetap jadi walau huruf atau foto bermasalah.",
-      "Pesan error menampilkan penyebabnya, dan tombol Bagikan lebih andal.",
-    ],
+    title: "Tampilan kaca",
+    items: ["Tampilan diganti ke gaya Liquid Glass."],
   },
   {
     v: "2.0.0",
-    title: "Kartu story",
+    title: "Navbar dan menu",
     items: [
-      "Unduh kartu acara sebagai gambar story 9:16.",
-      "Bagikan kartu langsung ke aplikasi lain beserta tautan.",
+      "Navbar, bilah tombol, dan menu.",
+      "Cadangkan dan pulihkan lewat menu.",
     ],
+  },
+  {
+    v: "1.1.1",
+    title: "Perbaikan kartu",
+    items: [
+      "Kartu tetap jadi walau foto bermasalah, dan tombol Bagikan lebih andal.",
+    ],
+  },
+  {
+    v: "1.1.0",
+    title: "Kartu story",
+    items: ["Kartu acara bisa diunduh dan dibagikan."],
   },
   {
     v: "1.0.0",
     title: "Rilis pertama",
     items: [
-      "Kalender hitung mundur dengan hari, jam, menit, dan detik.",
-      "Foto acara tersimpan di perangkat dan tampil di kalender.",
-      "Bisa dipasang sebagai aplikasi dan jalan offline.",
-      "Cadangkan dan pulihkan data, ikon, serta gambar OG.",
+      "Hitung mundur, kalender, dan foto acara.",
+      "Bisa dipasang di HP dan dipakai offline.",
     ],
   },
 ];

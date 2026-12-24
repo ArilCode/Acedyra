@@ -1,4 +1,10 @@
 /* Pembantu kecil untuk membalas JSON dari Vercel Function. */
+/* ==================================================================
+   DEPENDENSI
+   ================================================================== */
+/* ==================================================================
+   LOGIKA UTAMA
+   ================================================================== */
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");

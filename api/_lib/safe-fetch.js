@@ -1,9 +1,15 @@
 /* fetch yang aman dari SSRF: menolak alamat internal, memeriksa ulang setiap pengalihan,
    dan memeriksa IP saat sambungan dibuat (mencegah DNS rebinding). */
+/* ==================================================================
+   DEPENDENSI
+   ================================================================== */
 const dns = require("node:dns");
 const net = require("node:net");
 const { Agent, fetch: ufetch } = require("undici");
 
+/* ==================================================================
+   LOGIKA UTAMA
+   ================================================================== */
 function isPrivateIp(ip) {
   if (net.isIPv4(ip)) {
     const [a, b] = ip.split(".").map(Number);

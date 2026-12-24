@@ -1,9 +1,15 @@
 /* POST /api/push-send: dipanggil QStash pada waktu pengingat. Mengirim Web Push ke perangkat.
    Bila dipanggil terlalu awal (pesan dijadwalkan bertahap), pesan dijadwalkan ulang. */
+/* ==================================================================
+   DEPENDENSI
+   ================================================================== */
 const webpush = require("web-push");
 const { json, readJson, publicBase } = require("./_lib/http");
 const { configured, publish, verify } = require("./_lib/qstash");
 
+/* ==================================================================
+   LOGIKA UTAMA
+   ================================================================== */
 module.exports = async function handler(req, res) {
   if (req.method !== "POST")
     return json(res, 405, { error: "Metode tidak didukung." });
